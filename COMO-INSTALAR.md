@@ -1,3 +1,5 @@
+> Os nomes dos menus e botões estão em inglês, como aparecem na sua conta Google.
+
 # Logtreino: como instalar (uns 10 minutos, uma vez só)
 
 Não precisa de conta no Claude, nem de chave, nem de cartão. Custo: zero.
@@ -14,25 +16,25 @@ Faça os passos 1 a 4 no computador.
 2. Dê o nome **Logtreino** (clique em "Planilha sem título", lá em cima).
 
 ## 2. Colar o script
-1. Na planilha: menu **Extensões → Apps Script**. Abre uma aba com um arquivo `Código.gs`.
+1. In the sheet, open the **Extensions** menu and click **Apps Script**. Abre uma aba com um arquivo `Código.gs`.
 2. Apague tudo que estiver lá e cole o conteúdo inteiro do arquivo **Code.gs**.
-3. Do lado esquerdo, clique no **+** ao lado de "Arquivos" → **HTML**. Dê o nome **index** (só isso, sem `.html`).
+3. On the left side, click the **+** next to "Files" and choose **HTML**. Dê o nome **index** (só isso, sem `.html`).
 4. Apague o que vier nele e cole o conteúdo inteiro do arquivo **index.html**.
-5. Clique no disquete (💾 Salvar).
+5. Click the save icon (💾).
 
 ## 3. Preparar as abas e pegar seu código de acesso
-1. No seletor de funções (em cima), escolha **configurar** e clique em **Executar**.
-2. Na primeira vez o Google pede autorização: **Revisar permissões → sua conta → Avançado → Acessar Logtreino (não seguro) → Permitir**. É normal: o "não seguro" só quer dizer que o script é seu e não passou por revisão do Google.
+1. In the function dropdown at the top, choose **configurar** and click **Run**.
+2. Na primeira vez o Google pede autorização: **Review permissions > your account > Advanced > Go to Logtreino (unsafe) > Allow**. É normal: o "não seguro" só quer dizer que o script é seu e não passou por revisão do Google.
 3. Embaixo aparece o "Registro de execução" com: `Seu código de acesso: xxxxxxxxxx`. **Anote esse código.** Ele impede que outra pessoa grave na sua planilha.
 4. Volte na planilha: agora existem as abas **Séries** e **Sessões**.
 
 ## 4. Publicar o script
-1. No Apps Script, botão azul **Implantar → Nova implantação**.
-2. Na engrenagem ao lado de "Selecionar tipo", escolha **App da Web**.
-3. **Executar como: Eu**. **Quem pode acessar: Qualquer pessoa**. (Ninguém grava nada sem o seu código de acesso.)
-4. **Implantar** e copie o **URL do app da Web** (termina em `/exec`).
+1. In Apps Script, click the blue **Deploy** button, then **New deployment**.
+2. Click the gear icon next to "Select type" and choose **Web app**.
+3. **Execute as: Me**. **Who has access: Anyone**. (Ninguém grava nada sem o seu código de acesso.)
+4. Click **Deploy** and copy the **Web app URL** (termina em `/exec`).
 
-> Se um dia trocar o `Code.gs` ou o `index`, use **Implantar → Gerenciar implantações → lápis → Versão: Nova versão → Implantar**. Assim o endereço continua o mesmo.
+> Se um dia trocar o `Code.gs` ou o `index`, use **Deploy > Manage deployments > pencil icon > Version: New version > Deploy**. Assim o endereço continua o mesmo.
 
 ## 5. Abrir no celular
 1. Abra no Chrome do Android o endereço da página: **https://chryslogtreino.github.io/logtreino/**
