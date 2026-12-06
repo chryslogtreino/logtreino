@@ -1,0 +1,551 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0B0B0C">
+<title>Logtreino</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0B0B0C;--card:#141413;--line:#2A2824;--line2:#1F1E1B;--txt:#F2EFE8;--txt2:#C9C5BB;--mut:#9A968C;--gold:#D4AF5A;--gold2:#E8C979;--goldbg:#2A2516;--goldline:#4A3F22;--red:#E5826B}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font-family:Inter,system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+button{font-family:inherit;cursor:pointer}
+input{color-scheme:dark;font-family:inherit}
+.tela{display:none;height:100dvh;max-width:520px;margin:0 auto;flex-direction:column}
+.tela.ativa{display:flex}
+.marca{font-size:13px;font-weight:700;letter-spacing:.28em;color:var(--gold)}
+.pad{padding:28px 24px 32px}
+h1{margin:0;font-size:34px;line-height:1.15;font-weight:600;letter-spacing:-.02em}
+.sub{margin:0;font-size:14px;color:var(--mut)}
+.caixa{border:1px solid var(--line);border-radius:18px;background:var(--card);padding:20px;display:flex;flex-direction:column;gap:10px}
+.rot{font-size:12px;font-weight:600;letter-spacing:.12em;color:var(--mut)}
+.btn-ouro{min-height:60px;border-radius:16px;background:var(--gold);color:#0B0B0C;border:0;display:flex;align-items:center;justify-content:center;gap:10px;font-size:17px;font-weight:700;width:100%}
+.btn-ouro:disabled{opacity:.5}
+.btn-linha{min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--gold);background:transparent;color:var(--gold);font-size:14px;font-weight:600;display:inline-flex;align-items:center;gap:8px}
+.btn-cinza{min-height:50px;border-radius:14px;border:1px solid #5A554B;background:transparent;color:var(--txt);font-size:16px;font-weight:600}
+.campo{min-height:48px;width:100%;background:var(--bg);border:1px solid #3A372F;border-radius:10px;color:var(--txt);padding:0 12px;font-size:15px}
+label.lbl{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--mut)}
+.selo{font-size:11px;font-weight:700;color:#0B0B0C;background:var(--gold);border-radius:999px;padding:3px 10px}
+.aviso{font-size:13px;color:var(--mut);text-align:center;margin:14px 0 0}
+.erro{color:var(--red);font-size:14px}
+/* treino */
+header.topo{height:64px;flex-shrink:0;display:flex;align-items:center;gap:8px;padding:0 12px;border-bottom:1px solid var(--line2)}
+.icone{width:44px;height:44px;display:flex;align-items:center;justify-content:center;color:var(--txt2);background:none;border:0}
+#chat{flex:1;min-height:0;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:12px}
+.bolha-eu{align-self:flex-end;max-width:84%;background:var(--goldbg);border:1px solid var(--goldline);border-radius:18px 18px 4px 18px;padding:12px 14px;font-size:14px;line-height:1.45;white-space:pre-wrap}
+.bolha-sis{align-self:flex-start;max-width:90%;color:var(--txt2);font-size:14px;line-height:1.45;padding:4px 2px}
+.bolha-ok{align-self:flex-start;display:flex;align-items:center;gap:8px;color:var(--gold);font-size:14px;font-weight:600}
+.bolha-erro{align-self:stretch;border:1px solid #5a2f26;background:#1d1210;border-radius:14px;padding:12px 14px;font-size:14px;display:flex;flex-direction:column;gap:10px}
+.rasc{align-self:stretch;background:var(--card);border:1px solid #3A3222;border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.rasc.feito{opacity:.6}
+.rasc h2{margin:0;font-size:19px;font-weight:600}
+.etq{font-size:11px;font-weight:600;letter-spacing:.14em;color:var(--gold)}
+.grade{display:grid;grid-template-columns:22px 92px 1fr 36px minmax(44px,auto);gap:6px;align-items:center;font-size:13px;padding:8px 6px;border-radius:8px}
+.grade.cab{font-size:11px;color:var(--mut);padding:0 6px 4px;border-bottom:1px solid var(--line);border-radius:0}
+.grade.mudou{background:var(--goldbg);outline:1px solid var(--goldline)}
+.dir{text-align:right}
+.acoes{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.acoes .btn-ouro{min-height:50px;font-size:16px;border-radius:14px}
+.carregando{align-self:flex-start;color:var(--mut);font-size:14px;display:flex;gap:8px;align-items:center}
+.ponto{width:6px;height:6px;border-radius:50%;background:var(--gold);animation:pisca 1s infinite}
+.ponto:nth-child(2){animation-delay:.2s}.ponto:nth-child(3){animation-delay:.4s}
+@keyframes pisca{50%{opacity:.2}}
+footer.rodape{flex-shrink:0;padding:12px 16px calc(16px + env(safe-area-inset-bottom));border-top:1px solid var(--line2);display:flex;align-items:flex-end;gap:12px}
+#texto{flex:1;min-height:48px;max-height:140px;resize:none;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--txt);padding:13px 14px;font:15px Inter,system-ui,sans-serif}
+.mic{width:56px;height:56px;flex-shrink:0;border-radius:50%;background:var(--gold);color:#0B0B0C;border:0;display:flex;align-items:center;justify-content:center;position:relative}
+.mic.enviar{background:var(--goldbg);color:var(--gold);border:1px solid var(--goldline)}
+/* ouvindo */
+#ouvindo{position:fixed;inset:0;background:rgba(11,11,12,.96);display:none;flex-direction:column;align-items:center;justify-content:center;gap:28px;padding:32px;z-index:10}
+#ouvindo.ativo{display:flex}
+#ao-vivo{font-size:20px;line-height:1.45;text-align:center;max-width:460px;min-height:90px;color:var(--txt)}
+#ao-vivo .interino{color:var(--mut)}
+.mic-grande{width:120px;height:120px;border-radius:50%;background:var(--gold);color:#0B0B0C;border:0;display:flex;align-items:center;justify-content:center;position:relative}
+.mic-grande::after{content:"";position:absolute;inset:0;border-radius:50%;border:2px solid var(--gold);animation:pulso 1.4s infinite}
+@keyframes pulso{0%{transform:scale(1);opacity:.6}100%{transform:scale(1.6);opacity:0}}
+/* fechamento */
+.escala{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.escala button{min-height:52px;border-radius:12px;background:transparent;color:var(--txt2);border:1px solid #3A372F;font-size:18px;font-weight:600}
+.escala button.sel{background:var(--gold);color:#0B0B0C;border-color:var(--gold)}
+.legenda{display:flex;justify-content:space-between;font-size:12px;color:var(--mut)}
+.resumo{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.resumo div{border:1px solid var(--line);border-radius:14px;padding:14px;background:var(--card)}
+.resumo b{display:block;font-size:26px;color:var(--gold)}
+</style>
+</head>
+<body>
+
+<!-- CONFIGURAÇÃO (só na primeira vez) -->
+<section class="tela pad" id="t-config">
+  <span class="marca">LOGTREINO</span>
+  <div style="margin-top:56px;display:flex;flex-direction:column;gap:8px">
+    <p class="sub">Primeira vez neste celular</p>
+    <h1>Conectar à planilha</h1>
+  </div>
+  <div class="caixa" style="margin-top:28px">
+    <label class="lbl" id="lbl-url">Endereço do script (termina em /exec)
+      <input class="campo" id="cfg-url" inputmode="url" autocomplete="off" placeholder="https://script.google.com/macros/s/.../exec">
+    </label>
+    <label class="lbl">Código de acesso
+      <input class="campo" id="cfg-codigo" autocomplete="off" placeholder="o código que apareceu na planilha">
+    </label>
+    <div class="erro" id="cfg-erro"></div>
+  </div>
+  <div style="flex:1"></div>
+  <button class="btn-ouro" id="cfg-salvar">Conectar</button>
+  <p class="aviso">Isso fica salvo só neste celular.</p>
+</section>
+
+<!-- INÍCIO -->
+<section class="tela pad" id="t-inicio">
+  <div style="display:flex;justify-content:space-between;align-items:center">
+    <span class="marca">LOGTREINO</span>
+    <button class="icone" id="ir-config" aria-label="Configurações"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+  </div>
+  <div style="margin-top:56px;display:flex;flex-direction:column;gap:8px">
+    <p class="sub">Bora registrar</p>
+    <h1>Novo treino</h1>
+  </div>
+  <div class="caixa" style="margin-top:36px">
+    <div style="display:flex;align-items:center;justify-content:space-between">
+      <span class="rot">DATA E HORA</span>
+      <span id="selo-data" style="font-size:12px;color:var(--mut)">automático</span>
+    </div>
+    <div id="data-rotulo" style="font-size:22px;font-weight:600;line-height:1.25"></div>
+    <div id="hora-rotulo" style="font-size:15px;color:var(--txt2)"></div>
+    <button class="btn-linha" id="alterar-data" style="margin-top:6px;align-self:flex-start">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>
+      <span>Alterar data</span>
+    </button>
+    <div id="editar-data" style="display:none;flex-direction:column;gap:6px">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:6px">
+        <label class="lbl">Data<input class="campo" type="date" id="in-data"></label>
+        <label class="lbl">Hora<input class="campo" type="time" id="in-hora"></label>
+      </div>
+      <p style="margin:4px 0 0;font-size:12px;color:var(--mut)">Só hoje ou datas passadas. Futuro fica bloqueado.</p>
+    </div>
+  </div>
+  <div style="flex:1"></div>
+  <button class="btn-ouro" id="iniciar">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 5v14l12-7z"/></svg>
+    Iniciar treino
+  </button>
+  <p class="aviso">O treino fica aberto até você dizer “Treino concluído”.</p>
+</section>
+
+<!-- TREINO (chat) -->
+<section class="tela" id="t-treino">
+  <header class="topo">
+    <div style="display:flex;flex-direction:column;gap:2px;flex:1;padding-left:8px">
+      <span style="font-size:15px;font-weight:600">Treino em andamento</span>
+      <span id="treino-info" style="font-size:12px;color:var(--mut)"></span>
+    </div>
+    <span class="marca" style="font-size:11px;letter-spacing:.24em;padding-right:8px">LOGTREINO</span>
+  </header>
+  <div id="chat" aria-live="polite"></div>
+  <footer class="rodape">
+    <textarea id="texto" rows="1" placeholder="Digite, se preferir…" aria-label="Mensagem"></textarea>
+    <button class="mic" id="botao-mic" aria-label="Falar">
+      <svg id="svg-mic" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg>
+      <svg id="svg-enviar" style="display:none" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+    </button>
+  </footer>
+</section>
+
+<!-- OUVINDO -->
+<div id="ouvindo" role="dialog" aria-label="Ouvindo">
+  <span class="etq">OUVINDO · FALE O EXERCÍCIO INTEIRO</span>
+  <div id="ao-vivo"></div>
+  <button class="mic-grande" id="parar" aria-label="Parar e enviar">
+    <svg width="40" height="40" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+  </button>
+  <span style="color:var(--mut);font-size:14px">Toque para parar e enviar</span>
+  <button class="btn-cinza" id="cancelar-voz" style="padding:0 24px">Cancelar</button>
+</div>
+
+<!-- FECHAMENTO -->
+<section class="tela pad" id="t-fechar">
+  <span class="marca">LOGTREINO</span>
+  <div style="margin-top:40px;display:flex;flex-direction:column;gap:8px">
+    <p class="sub">Treino concluído</p>
+    <h1>Como foi?</h1>
+  </div>
+  <div id="aviso-pendente" class="caixa" style="display:none;margin-top:20px;border-color:#5a2f26"></div>
+  <div class="caixa" style="margin-top:20px">
+    <span class="rot">FADIGA</span>
+    <div class="escala" id="esc-fadiga"></div>
+    <div class="legenda"><span>1 descansado</span><span>5 exausto</span></div>
+  </div>
+  <div class="caixa" style="margin-top:14px">
+    <span class="rot">SENSAÇÃO</span>
+    <div class="escala" id="esc-sensacao"></div>
+    <div class="legenda"><span>1 ruim</span><span>5 ótima</span></div>
+  </div>
+  <div class="erro" id="fechar-erro" style="margin-top:12px"></div>
+  <div style="flex:1"></div>
+  <button class="btn-ouro" id="salvar-treino" disabled>Salvar treino</button>
+  <button class="btn-cinza" id="voltar-treino" style="margin-top:10px;width:100%">Voltar ao treino</button>
+</section>
+
+<!-- FIM -->
+<section class="tela pad" id="t-fim">
+  <span class="marca">LOGTREINO</span>
+  <div style="margin-top:72px;display:flex;flex-direction:column;gap:8px">
+    <p class="sub">Tudo gravado na planilha</p>
+    <h1>Treino salvo</h1>
+  </div>
+  <div class="resumo" style="margin-top:28px">
+    <div><b id="r-ex">0</b><span class="sub">exercícios</span></div>
+    <div><b id="r-se">0</b><span class="sub">séries</span></div>
+    <div><b id="r-fa">–</b><span class="sub">fadiga</span></div>
+    <div><b id="r-sn">–</b><span class="sub">sensação</span></div>
+  </div>
+  <div style="flex:1"></div>
+  <button class="btn-ouro" id="novo-treino">Novo treino</button>
+</section>
+
+<script>
+(function () {
+  'use strict';
+  var MODO_GOOGLE = typeof google !== 'undefined' && google.script && google.script.run;
+  var CHAVE_CFG = 'logtreino_cfg', CHAVE_EST = 'logtreino_estado';
+  var cfg = ler(CHAVE_CFG) || {};
+  var est = ler(CHAVE_EST); // treino em andamento
+  var $ = function (id) { return document.getElementById(id); };
+
+  function ler(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
+  function salvar() { localStorage.setItem(CHAVE_EST, JSON.stringify(est)); }
+  function pad(n) { return String(n).padStart(2, '0'); }
+  function hojeISO() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function agoraHora() { var d = new Date(); return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function dataLonga(iso) {
+    var l = new Date(iso + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+    return l.charAt(0).toUpperCase() + l.slice(1);
+  }
+  function dataCurta(iso) { return new Date(iso + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'short', day: 'numeric', month: 'short' }).replace(/\./g, ''); }
+  function mostrar(id) {
+    document.querySelectorAll('.tela').forEach(function (t) { t.classList.remove('ativa'); });
+    $(id).classList.add('ativa');
+  }
+
+  // ------------------------------------------------------------ comunicação
+  function chamar(corpo) {
+    corpo.codigo = cfg.codigo;
+    if (MODO_GOOGLE) {
+      return new Promise(function (ok, falha) {
+        google.script.run.withSuccessHandler(ok).withFailureHandler(function () { falha(new Error('rede')); }).api(corpo);
+      }).then(tratar);
+    }
+    var ctrl = new AbortController();
+    var t = setTimeout(function () { ctrl.abort(); }, 70000);
+    // Sem cabeçalho Content-Type: o navegador manda text/plain, que o Google aceita sem bloqueio.
+    return fetch(cfg.url, { method: 'POST', body: JSON.stringify(corpo), signal: ctrl.signal, redirect: 'follow' })
+      .then(function (r) { clearTimeout(t); if (!r.ok) throw new Error('rede'); return r.json(); }, function () { clearTimeout(t); throw new Error('rede'); })
+      .then(tratar);
+  }
+  function tratar(r) {
+    if (!r || !r.ok) {
+      var e = new Error((r && r.erro) || 'Erro desconhecido.');
+      e.servidor = true; e.codigoErrado = r && r.codigoErrado;
+      throw e;
+    }
+    return r;
+  }
+  function textoErro(e) {
+    if (e && e.servidor) return e.message;
+    return 'Sem conexão com a planilha. Nada foi perdido: tente de novo quando a internet voltar.';
+  }
+
+  // ------------------------------------------------------------ configuração
+  function abrirConfig() {
+    if (MODO_GOOGLE) $('lbl-url').style.display = 'none';
+    $('cfg-url').value = cfg.url || '';
+    $('cfg-codigo').value = cfg.codigo || '';
+    $('cfg-erro').textContent = '';
+    mostrar('t-config');
+  }
+  $('cfg-salvar').onclick = function () {
+    var url = $('cfg-url').value.trim(), codigo = $('cfg-codigo').value.trim();
+    if (!MODO_GOOGLE && !/^https:\/\/script\.google(usercontent)?\.com\/.+\/exec/.test(url)) { $('cfg-erro').textContent = 'O endereço deve começar com https://script.google.com e terminar em /exec.'; return; }
+    if (!codigo) { $('cfg-erro').textContent = 'Preencha o código de acesso.'; return; }
+    cfg = { url: url, codigo: codigo };
+    $('cfg-salvar').disabled = true; $('cfg-salvar').textContent = 'Testando…';
+    chamar({ acao: 'ping' }).then(function () {
+      localStorage.setItem(CHAVE_CFG, JSON.stringify(cfg));
+      abrirInicio();
+    }, function (e) {
+      $('cfg-erro').textContent = textoErro(e);
+    }).then(function () { $('cfg-salvar').disabled = false; $('cfg-salvar').textContent = 'Conectar'; });
+  };
+  $('ir-config').onclick = abrirConfig;
+
+  // ------------------------------------------------------------ início
+  var escolha = {};
+  function abrirInicio() {
+    escolha = { data: hojeISO(), hora: agoraHora() };
+    $('editar-data').style.display = 'none';
+    $('alterar-data').querySelector('span').textContent = 'Alterar data';
+    pintarData();
+    mostrar('t-inicio');
+  }
+  function pintarData() {
+    var retro = escolha.data < hojeISO();
+    $('data-rotulo').textContent = dataLonga(escolha.data);
+    $('hora-rotulo').textContent = 'às ' + escolha.hora;
+    var selo = $('selo-data');
+    selo.textContent = retro ? 'Retroativo' : 'automático';
+    selo.className = retro ? 'selo' : '';
+    selo.style.cssText = retro ? '' : 'font-size:12px;color:var(--mut)';
+  }
+  $('alterar-data').onclick = function () {
+    var aberto = $('editar-data').style.display === 'flex';
+    $('editar-data').style.display = aberto ? 'none' : 'flex';
+    this.querySelector('span').textContent = aberto ? 'Alterar data' : 'Pronto';
+    $('in-data').max = hojeISO(); $('in-data').value = escolha.data; $('in-hora').value = escolha.hora;
+  };
+  $('in-data').onchange = function () {
+    var v = this.value; if (!v) return;
+    if (v > hojeISO()) { v = hojeISO(); this.value = v; }
+    escolha.data = v; pintarData();
+  };
+  $('in-hora').onchange = function () { if (this.value) { escolha.hora = this.value; pintarData(); } };
+  $('iniciar').onclick = function () {
+    var id = escolha.data.replace(/-/g, '') + '-' + escolha.hora.replace(':', '') + '-' + Math.random().toString(36).slice(2, 6);
+    est = { id: id, data: escolha.data, hora: escolha.hora, msgs: [], seq: 0, exercicios: [], series: 0, alvo: null };
+    est.msgs.push({ t: 'sis', txt: 'Treino aberto. Toque no microfone e fale o exercício com todas as séries. Ex.: “Supino com halteres, série 1 aquecimento 12 kg 12 reps leve, série 2 válida 26 kg 8 reps pesado”.' });
+    salvar(); abrirTreino();
+  };
+
+  // ------------------------------------------------------------ treino
+  var ocupado = false;
+  function abrirTreino() {
+    $('treino-info').textContent = dataCurta(est.data) + ' · iniciado ' + est.hora;
+    pintarChat(); mostrar('t-treino');
+  }
+  function rascunho(id) { return est.msgs.filter(function (m) { return m.t === 'rasc' && m.id === id; })[0]; }
+  function rascunhoAlvo() {
+    if (est.alvo) { var r = rascunho(est.alvo); if (r && r.status === 'corrigindo') return r; }
+    var pend = est.msgs.filter(function (m) { return m.t === 'rasc' && (m.status === 'pendente' || m.status === 'corrigindo'); });
+    return pend[pend.length - 1] || null;
+  }
+  function fmtCarga(s) {
+    if (s.carga === null || s.carga === undefined || s.carga === '') return '—';
+    var n = String(s.carga).replace('.', ',');
+    return n + (s.unidade ? ' ' + s.unidade : '');
+  }
+  function fmtTipo(t) { t = t || ''; return t.charAt(0).toUpperCase() + t.slice(1); }
+
+  function pintarChat() {
+    var h = [];
+    est.msgs.forEach(function (m) {
+      if (m.t === 'eu') h.push('<div class="bolha-eu">' + esc(m.txt) + '</div>');
+      else if (m.t === 'sis') h.push('<div class="bolha-sis">' + esc(m.txt) + '</div>');
+      else if (m.t === 'ok') h.push('<div class="bolha-ok"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>' + esc(m.txt) + '</div>');
+      else if (m.t === 'erro') h.push('<div class="bolha-erro"><span>' + esc(m.txt) + '</span>' + (m.repetir ? '<button class="btn-linha" data-repetir="' + m.n + '" style="align-self:flex-start">Tentar de novo</button>' : '') + '</div>');
+      else if (m.t === 'rasc') h.push(htmlRascunho(m));
+    });
+    if (ocupado) h.push('<div class="carregando"><span class="ponto"></span><span class="ponto"></span><span class="ponto"></span> Interpretando…</div>');
+    $('chat').innerHTML = h.join('');
+    $('chat').scrollTop = $('chat').scrollHeight;
+  }
+  function htmlRascunho(m) {
+    var ativo = m.status === 'pendente' || m.status === 'corrigindo' || m.status === 'falhou';
+    var etq = { pendente: 'RASCUNHO · CONFIRA', corrigindo: 'CORRIGINDO · FALE O QUE MUDOU', gravando: 'GRAVANDO…', falhou: 'NÃO GRAVOU · TENTE DE NOVO', gravado: 'GRAVADO', descartado: 'DESCARTADO' }[m.status];
+    var linhas = m.series.map(function (s, i) {
+      return '<div class="grade' + (m.mudou && m.mudou.indexOf(i) >= 0 ? ' mudou' : '') + '"><span style="color:var(--mut)">' + esc(s.serie) + '</span><span>' + esc(fmtTipo(s.tipo)) + '</span><span style="font-weight:600">' + esc(fmtCarga(s)) + '</span><span class="dir">' + esc(s.reps == null ? '—' : s.reps) + '</span><span class="dir" style="color:var(--txt2)">' + esc(s.obs || '—') + '</span></div>';
+    }).join('');
+    var botoes = '';
+    if (m.status === 'pendente') botoes = '<div class="acoes"><button class="btn-cinza" data-nao="' + m.id + '">Não</button><button class="btn-ouro" data-sim="' + m.id + '">Sim, gravar</button></div>';
+    else if (m.status === 'corrigindo') botoes = '<div class="acoes"><button class="btn-cinza" data-descartar="' + m.id + '">Descartar</button><button class="btn-ouro" data-sim="' + m.id + '">Está certo, gravar</button></div>';
+    else if (m.status === 'falhou') botoes = '<div class="acoes"><button class="btn-cinza" data-nao="' + m.id + '">Corrigir</button><button class="btn-ouro" data-sim="' + m.id + '">Tentar de novo</button></div>';
+    return '<section class="rasc' + (ativo || m.status === 'gravando' ? '' : ' feito') + '"><div style="display:flex;flex-direction:column;gap:3px"><span class="etq">' + etq + '</span><h2>' + esc(m.exercicio) + '</h2></div>' +
+      '<div style="display:flex;flex-direction:column;gap:2px"><div class="grade cab"><span>#</span><span>Tipo</span><span>Carga</span><span class="dir">Reps</span><span class="dir">Obs</span></div>' + linhas + '</div>' + botoes + '</section>';
+  }
+
+  $('chat').addEventListener('click', function (ev) {
+    var b = ev.target.closest('button'); if (!b) return;
+    if (b.dataset.sim) gravarRascunho(b.dataset.sim);
+    else if (b.dataset.nao) { var r = rascunho(b.dataset.nao); r.status = 'corrigindo'; est.alvo = r.id; est.msgs.push({ t: 'sis', txt: 'O que mudou? Fale só a correção. Ex.: “a 3ª série foram 4 placas”.' }); salvar(); pintarChat(); }
+    else if (b.dataset.descartar) { var d = rascunho(b.dataset.descartar); d.status = 'descartado'; est.alvo = null; est.msgs.push({ t: 'sis', txt: d.exercicio + ' descartado, nada foi gravado.' }); salvar(); pintarChat(); }
+    else if (b.dataset.repetir) { var e = est.msgs[Number(b.dataset.repetir)]; e.repetir = false; salvar(); interpretar(e.texto, true); }
+  });
+
+  function enviar(texto) {
+    texto = (texto || '').trim(); if (!texto || ocupado) return;
+    est.msgs.push({ t: 'eu', txt: texto }); salvar();
+    if (/treino\s+(conclu[ií]do|finalizado|encerrado|terminado)/i.test(texto)) { pintarChat(); abrirFechamento(); return; }
+    interpretar(texto, false);
+  }
+
+  function interpretar(texto, repetindo) {
+    var alvo = rascunhoAlvo();
+    var corpo = { acao: 'interpretar', texto: texto, nomesSessao: est.exercicios };
+    if (alvo) corpo.rascunho = { exercicio: alvo.exercicio, series: alvo.series };
+    ocupado = true; pintarChat();
+    chamar(corpo).then(function (r) {
+      ocupado = false;
+      if (r.acao === 'fim') { salvar(); pintarChat(); abrirFechamento(); return; }
+      if (r.acao === 'nao_entendi' || !r.series || !r.series.length) {
+        est.msgs.push({ t: 'sis', txt: r.mensagem || 'Não entendi. Fale o nome do exercício e as séries com carga e repetições.' });
+      } else if (r.acao === 'correcao' && alvo) {
+        var antes = alvo.series.map(function (s) { return JSON.stringify(s); });
+        alvo.mudou = r.series.map(function (s, i) { return antes[i] === JSON.stringify(s) ? -1 : i; }).filter(function (i) { return i >= 0; });
+        alvo.exercicio = r.exercicio; alvo.series = r.series; alvo.status = 'pendente'; est.alvo = null;
+        // move o rascunho corrigido para o fim do chat, perto do polegar
+        est.msgs.splice(est.msgs.indexOf(alvo), 1); est.msgs.push(alvo);
+        if (r.mensagem) est.msgs.push({ t: 'sis', txt: r.mensagem });
+      } else {
+        est.seq++;
+        est.msgs.push({ t: 'rasc', id: est.id + '-' + est.seq, exercicio: r.exercicio, series: r.series, status: 'pendente', mudou: [] });
+        if (r.mensagem) est.msgs.push({ t: 'sis', txt: r.mensagem });
+      }
+      salvar(); pintarChat();
+    }, function (e) {
+      ocupado = false;
+      est.msgs.push({ t: 'erro', txt: textoErro(e), repetir: true, texto: texto, n: est.msgs.length });
+      salvar(); pintarChat();
+    });
+  }
+
+  function gravarRascunho(id) {
+    var r = rascunho(id); if (!r || r.status === 'gravando') return;
+    r.status = 'gravando'; est.alvo = null; salvar(); pintarChat();
+    chamar({ acao: 'gravar', registro: r.id, data: est.data, exercicio: r.exercicio, series: r.series }).then(function () {
+      r.status = 'gravado'; r.mudou = [];
+      if (est.exercicios.indexOf(r.exercicio) < 0) est.exercicios.push(r.exercicio);
+      est.series += r.series.length;
+      est.msgs.push({ t: 'ok', txt: r.exercicio + ' gravado · ' + r.series.length + (r.series.length === 1 ? ' série' : ' séries') });
+      salvar(); pintarChat();
+    }, function (e) {
+      r.status = 'falhou';
+      est.msgs.push({ t: 'erro', txt: textoErro(e) });
+      salvar(); pintarChat();
+    });
+  }
+
+  // campo de texto + microfone
+  var campo = $('texto');
+  function atualizarBotao() {
+    var temTexto = campo.value.trim().length > 0;
+    $('botao-mic').classList.toggle('enviar', temTexto);
+    $('svg-mic').style.display = temTexto ? 'none' : '';
+    $('svg-enviar').style.display = temTexto ? '' : 'none';
+    $('botao-mic').setAttribute('aria-label', temTexto ? 'Enviar' : 'Falar');
+    campo.style.height = 'auto'; campo.style.height = Math.min(campo.scrollHeight, 140) + 'px';
+  }
+  campo.addEventListener('input', atualizarBotao);
+  campo.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('botao-mic').click(); } });
+  $('botao-mic').onclick = function () {
+    if (campo.value.trim()) { var t = campo.value; campo.value = ''; atualizarBotao(); enviar(t); return; }
+    ouvir();
+  };
+
+  // ------------------------------------------------------------ voz (Web Speech API)
+  var Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  var rec = null, ouvindo = false, finais = [], interino = '', cancelado = false;
+  function ouvir() {
+    if (!Rec) { est.msgs.push({ t: 'sis', txt: 'Este navegador não reconhece voz. Use o microfone do teclado do celular e envie como texto.' }); salvar(); pintarChat(); return; }
+    if (ocupado) return;
+    finais = []; interino = ''; cancelado = false; ouvindo = true;
+    pintarAoVivo(); $('ouvindo').classList.add('ativo');
+    iniciarRec();
+  }
+  function iniciarRec() {
+    rec = new Rec();
+    rec.lang = 'pt-BR'; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 1;
+    var base = finais.length; // cada reinício começa uma lista nova de resultados
+    rec.onresult = function (ev) {
+      var fin = [], inter = '';
+      for (var i = 0; i < ev.results.length; i++) {
+        var t = ev.results[i][0].transcript.trim();
+        if (!t) continue;
+        if (ev.results[i].isFinal) {
+          // No Android o Chrome às vezes repete o texto anterior dentro do novo resultado.
+          if (fin.length && t.indexOf(fin[fin.length - 1]) === 0) fin[fin.length - 1] = t; else fin.push(t);
+        } else inter = t;
+      }
+      finais = finais.slice(0, base).concat(fin);
+      interino = inter;
+      pintarAoVivo();
+    };
+    rec.onerror = function (ev) {
+      if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') {
+        ouvindo = false; cancelado = true; fecharVoz();
+        est.msgs.push({ t: 'sis', txt: 'O microfone está bloqueado para esta página. Libere nas permissões do Chrome ou use o microfone do teclado.' }); salvar(); pintarChat();
+      } else if (ev.error === 'network' || ev.error === 'audio-capture') {
+        ouvindo = false; // para de reiniciar; o que já foi ouvido é enviado
+        if (ev.error === 'network' && !finais.length) { cancelado = true; est.msgs.push({ t: 'sis', txt: 'O reconhecimento de voz precisa de internet. Tente de novo ou digite.' }); salvar(); pintarChat(); }
+      }
+    };
+    rec.onend = function () {
+      if (ouvindo) { try { iniciarRec(); } catch (e) { /* ignora */ } return; } // Android encerra sozinho após silêncio
+      fecharVoz();
+      if (!cancelado) {
+        var texto = finais.concat(interino ? [interino] : []).join(' ').trim();
+        if (texto) enviar(texto);
+      }
+    };
+    try { rec.start(); } catch (e) { /* já iniciado */ }
+  }
+  function pintarAoVivo() {
+    var f = finais.join(' ');
+    $('ao-vivo').innerHTML = (f || interino) ? esc(f) + (interino ? ' <span class="interino">' + esc(interino) + '</span>' : '') : '<span class="interino">Pode falar…</span>';
+  }
+  function fecharVoz() { $('ouvindo').classList.remove('ativo'); }
+  function pararVoz(cancelar) {
+    cancelado = !!cancelar; ouvindo = false;
+    if (rec) { try { rec.stop(); } catch (e) { fecharVoz(); } } else fecharVoz();
+  }
+  $('parar').onclick = function () { pararVoz(false); };
+  $('cancelar-voz').onclick = function () { pararVoz(true); };
+
+  // ------------------------------------------------------------ fechamento
+  var notas = { fadiga: 0, sensacao: 0 };
+  function escala(id, chave) {
+    var el = $(id); el.innerHTML = '';
+    [1, 2, 3, 4, 5].forEach(function (n) {
+      var b = document.createElement('button');
+      b.textContent = n; b.setAttribute('aria-label', chave + ' ' + n);
+      if (notas[chave] === n) b.className = 'sel';
+      b.onclick = function () { notas[chave] = n; escala(id, chave); $('salvar-treino').disabled = !(notas.fadiga && notas.sensacao); };
+      el.appendChild(b);
+    });
+  }
+  function abrirFechamento() {
+    notas = { fadiga: 0, sensacao: 0 };
+    escala('esc-fadiga', 'fadiga'); escala('esc-sensacao', 'sensacao');
+    $('salvar-treino').disabled = true; $('fechar-erro').textContent = '';
+    var pend = est.msgs.filter(function (m) { return m.t === 'rasc' && ['pendente', 'corrigindo', 'falhou'].indexOf(m.status) >= 0; });
+    var av = $('aviso-pendente');
+    if (pend.length) {
+      av.style.display = 'flex';
+      av.innerHTML = '<span class="erro">' + pend.length + (pend.length === 1 ? ' exercício ainda não foi confirmado' : ' exercícios ainda não foram confirmados') + ' e não ' + (pend.length === 1 ? 'será gravado' : 'serão gravados') + ': ' + esc(pend.map(function (p) { return p.exercicio; }).join(', ')) + '.</span><span class="sub">Toque em “Voltar ao treino” para confirmar.</span>';
+    } else av.style.display = 'none';
+    mostrar('t-fechar');
+  }
+  $('voltar-treino').onclick = function () {
+    est.msgs.push({ t: 'sis', txt: 'Treino continua aberto.' }); salvar(); abrirTreino();
+  };
+  $('salvar-treino').onclick = function () {
+    var b = this; b.disabled = true; b.textContent = 'Salvando…'; $('fechar-erro').textContent = '';
+    chamar({ acao: 'fechar', registro: est.id, data: est.data, inicio: est.hora, fim: agoraHora(), exercicios: est.exercicios.length, series: est.series, fadiga: notas.fadiga, sensacao: notas.sensacao })
+      .then(function () {
+        $('r-ex').textContent = est.exercicios.length; $('r-se').textContent = est.series;
+        $('r-fa').textContent = notas.fadiga; $('r-sn').textContent = notas.sensacao;
+        est = null; localStorage.removeItem(CHAVE_EST);
+        mostrar('t-fim');
+      }, function (e) { $('fechar-erro').textContent = textoErro(e); })
+      .then(function () { b.disabled = !(notas.fadiga && notas.sensacao); b.textContent = 'Salvar treino'; });
+  };
+  $('novo-treino').onclick = abrirInicio;
+
+  // ------------------------------------------------------------ partida
+  if (!cfg.codigo || (!MODO_GOOGLE && !cfg.url)) abrirConfig();
+  else if (est && est.id) abrirTreino();
+  else abrirInicio();
+})();
+</script>
+</body>
+</html>
