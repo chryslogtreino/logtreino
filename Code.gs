@@ -365,6 +365,7 @@ var PAL_IGNORAR = { de: 1, com: 1, e: 1, a: 1, o: 1, as: 1, os: 1, do: 1, da: 1,
 function tokensFala_(texto) {
   var t = String(texto || '');
   t = t.replace(/(\d),(\d)/g, '$1.$2');            // "2,5" vira "2.5"
+  t = t.replace(/(\d+(?:\.\d+)?)(kgs?|quilos?|placas?|plaquetas?|reps?|repeticoes|repetições|repetiçoes|vezes)/gi, '$1 $2'); // "12kg" vira "12 kg"
   t = t.replace(/(\d+)[ªº°]/g, '$1 ');              // "3ª" vira "3"
   t = t.replace(/(\d+)a(?=\s+s[ée]ri)/gi, '$1 ');  // "3a série" vira "3 série"
   t = t.replace(/[^\p{L}\p{N}\s.]/gu, ' ');         // tira pontuação e hífen
@@ -555,7 +556,11 @@ function interpretarRegras_(texto, rascunho) {
 
   var p = tk[0].n;
   var temRascunho = !!(rascunho && rascunho.series && rascunho.series.length);
-  var correcao = temRascunho && (tem_(PAL_ARTIGO_CORR, p) || tem_(PAL_VERBO_CORR, p) || tem_(PAL_SERIE, p) || ehNumero_(p) || p === 'todas' || p === 'todos' || p === 'nome');
+  var temTipo = tk.some(function (t) { return tem_(PAL_VALIDA, t.n) || tem_(PAL_PREP, t.n) || t.n === 'aquecimento' || t.n === 'preaquecimento' || (t.n === 'pre' && true); });
+  var temReps = tk.some(function (t) { return tem_(PAL_REPS, t.n); });
+  var comecaSerie = tem_(PAL_SERIE, p) || ehNumero_(p);
+  // Correção só se a fala for claramente um ajuste: começa com artigo/verbo/"todas"/"nome", ou é "série N" sem tipo e sem reps.
+  var correcao = temRascunho && (tem_(PAL_ARTIGO_CORR, p) || tem_(PAL_VERBO_CORR, p) || p === 'todas' || p === 'todos' || p === 'nome' || (comecaSerie && !temTipo && !temReps));
   if (correcao) return corrigirRascunho_(tk, rascunho);
 
   var segs = segmentar_(tk);
