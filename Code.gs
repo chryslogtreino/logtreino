@@ -16,6 +16,8 @@ var CAB_SESSOES = ['Registro', 'Data', 'Início', 'Fim', 'Exercícios', 'Séries
 // false = modo SEM CUSTO: entende a fala com regras, não usa IA, não precisa de chave.
 // true = usa o Claude Haiku (gasta, com trava mensal de LIMITE_MENSAL_REAIS).
 var USAR_CLAUDE = false;
+// Versão mostrada na tela inicial: se aparecer a antiga, a planilha ainda não recebeu o Deploy novo.
+var VERSAO = 'v8 (06/12 21:20)';
 var MODELO = 'claude-haiku-5-5';
 // Preço do Haiku 5.5 em dólares por milhão de tokens (entrada / saída).
 var PRECO_ENTRADA = 0.10, PRECO_SAIDA = 0.50;
@@ -88,7 +90,7 @@ function api(corpo) {
     if (!codigo) return { ok: false, erro: 'Planilha ainda não configurada. Rode a função configurar.' };
     if (!corpo || String(corpo.codigo || '').trim() !== codigo) return { ok: false, erro: 'Código de acesso errado.', codigoErrado: true };
     switch (corpo.acao) {
-      case 'ping': return { ok: true, nomes: nomesExistentes_().length };
+      case 'ping': return { ok: true, nomes: nomesExistentes_().length, versao: VERSAO };
       case 'interpretar': return interpretar_(corpo);
       case 'gravar': return gravar_(corpo);
       case 'fechar': return fechar_(corpo);
