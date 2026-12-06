@@ -468,12 +468,19 @@ function ehParada_(toks, i) {
 
 // O nome é tudo antes do primeiro número ou palavra de série/tipo/unidade.
 function nomeDaFala_(toks) {
-  var k = 0;
-  while (k < toks.length && !ehParada_(toks, k)) k++;
-  var palavras = toks.slice(0, k);
+  // Ignora palavras de tipo/série no começo ("aquecimento handstand" -> "Handstand").
+  var inicio = 0;
+  while (inicio < toks.length && (tem_(PAL_VALIDA, toks[inicio].n) || tem_(PAL_PREP, toks[inicio].n) || toks[inicio].n === 'aquecimento' || toks[inicio].n === 'preaquecimento' || (toks[inicio].n === 'pre' && toks[inicio + 1] && toks[inicio + 1].n === 'aquecimento'))) {
+    inicio += (toks[inicio].n === 'pre') ? 2 : 1;
+  }
+  var k = inicio;
+  while (k < toks.length && !ehParada_(toks, k) && !/^\d/.test(toks[k].n)) k++;
+  var palavras = toks.slice(inicio, k);
   if (palavras.length && palavras[0].n === 'exercicio') palavras.shift();
   var nome = palavras.map(function (t) { return t.o; }).join(' ');
-  return { nome: capitalizar_(nome), resto: toks.slice(k) };
+  // Tipo e obs que vieram antes do nome voltam para o resto da fala.
+  var antes = toks.slice(0, inicio);
+  return { nome: capitalizar_(nome), resto: antes.concat(toks.slice(k)) };
 }
 
 // 6) Lê, de um bloco, o tipo, as repetições, a carga, a unidade e o comentário (obs).
