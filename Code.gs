@@ -580,7 +580,7 @@ function interpretarRegras_(texto, rascunho) {
       ultimo = num;
       series.push({
         serie: num,
-        tipo: c.tipo || 'válida',
+        tipo: c.tipo || '', // sem tipo falado: fica em branco
         carga: c.carga === undefined ? null : c.carga,
         unidade: montarUnidade_(c, halter),
         reps: c.reps === undefined ? null : c.reps,
