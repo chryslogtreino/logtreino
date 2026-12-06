@@ -17,7 +17,7 @@ var CAB_SESSOES = ['Registro', 'Data', 'Início', 'Fim', 'Exercícios', 'Séries
 // true = usa o Claude Haiku (gasta, com trava mensal de LIMITE_MENSAL_REAIS).
 var USAR_CLAUDE = false;
 // Versão mostrada na tela inicial: se aparecer a antiga, a planilha ainda não recebeu o Deploy novo.
-var VERSAO = 'v8 (06/12 21:20)';
+var VERSAO = 'v9 (06/12 21:50)';
 var MODELO = 'claude-haiku-5-5';
 // Preço do Haiku 5.5 em dólares por milhão de tokens (entrada / saída).
 var PRECO_ENTRADA = 0.10, PRECO_SAIDA = 0.50;
@@ -387,7 +387,7 @@ var PAL_IGNORAR = { de: 1, com: 1, e: 1, a: 1, o: 1, as: 1, os: 1, do: 1, da: 1,
 function tokensFala_(texto) {
   var t = String(texto || '');
   t = t.replace(/(\d),(\d)/g, '$1.$2');            // "2,5" vira "2.5"
-  t = t.replace(/(\d+(?:\.\d+)?)(kgs?|quilos?|placas?|plaquetas?|reps?|repeticoes|repetições|repetiçoes|vezes)/gi, '$1 $2'); // "12kg" vira "12 kg"
+  t = t.replace(/(\d+(?:\.\d+)?)(kgs?|quilos?|kilos?|kilogramas?|placas?|plaquetas?|reps?|repeticoes|repetições|repetiçoes|vezes)/gi, '$1 $2'); // "12kg" vira "12 kg"
   t = t.replace(/(\d+)[ªº°]/g, '$1 ');              // "3ª" vira "3"
   t = t.replace(/(\d+)a(?=\s+s[ée]ri)/gi, '$1 ');  // "3a série" vira "3 série"
   t = t.replace(/[^\p{L}\p{N}\s.]/gu, ' ');         // tira pontuação e hífen
@@ -596,7 +596,7 @@ function interpretarRegrasBase_(texto, rascunho) {
   var temReps = tk.some(function (t) { return tem_(PAL_REPS, t.n); });
   var comecaSerie = tem_(PAL_SERIE, p) || ehNumero_(p);
   // Correção só se a fala for claramente um ajuste: começa com artigo/verbo/"todas"/"nome", ou é "série N" sem tipo e sem reps.
-  var correcao = temRascunho && (tem_(PAL_ARTIGO_CORR, p) || tem_(PAL_VERBO_CORR, p) || p === 'todas' || p === 'todos' || p === 'nome' || (comecaSerie && !temTipo && !temReps));
+  var correcao = temRascunho && (tem_(PAL_ARTIGO_CORR, p) || tem_(PAL_VERBO_CORR, p) || p === 'todas' || p === 'todos' || p === 'nome' || (comecaSerie && !temTipo));
   if (correcao) return corrigirRascunho_(tk, rascunho);
 
   var segs = segmentar_(tk);
@@ -628,6 +628,13 @@ function interpretarRegrasBase_(texto, rascunho) {
   for (var q = 1; q < numeros.length; q++) {
     if (numeros[q] <= numeros[q - 1]) return naoEntendi_('Parece que falou mais de um exercício. Fale um por vez.');
   }
+  // Regra de números ambíguos: "série 2 ... 2,2 kg" pode ser carga 2 ou 2,2. Não chuta: deixa para confirmar.
+  series.forEach(function (sr) {
+    if (typeof sr.carga === 'number' && sr.carga % 1 !== 0 && numeros.indexOf(Math.floor(sr.carga)) >= 0) {
+      sr.obs = ('carga ambígua: ' + String(sr.carga).replace('.', ',') + ' ou ' + Math.floor(sr.carga) + ' kg, confirme. ' + sr.obs).trim();
+      sr.carga = null; sr.unidade = null;
+    }
+  });
   if (!series.length) return naoEntendi_('Não entendi as séries. Exemplo: Supino com halteres, série 1 aquecimento 12 kg 12 reps leve.');
   return { acao: 'exercicio', mensagem: '', exercicio: cab.nome, series: series };
 }
