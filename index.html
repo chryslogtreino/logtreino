@@ -141,6 +141,7 @@ footer.rodape{flex-shrink:0;padding:12px 16px calc(16px + env(safe-area-inset-bo
       <span style="font-size:15px;font-weight:600">Treino em andamento</span>
       <span id="treino-info" style="font-size:12px;color:var(--mut)"></span>
     </div>
+    <button class="btn-linha" id="encerrar" style="min-height:40px;padding:0 12px;font-size:13px">Encerrar</button>
     <span class="marca" style="font-size:11px;letter-spacing:.24em;padding-right:8px">LOGTREINO</span>
   </header>
   <div id="chat" aria-live="polite"></div>
@@ -540,6 +541,7 @@ footer.rodape{flex-shrink:0;padding:12px 16px calc(16px + env(safe-area-inset-bo
       .then(function () { b.disabled = !(notas.fadiga && notas.sensacao); b.textContent = 'Salvar treino'; });
   };
   $('novo-treino').onclick = abrirInicio;
+  $('encerrar').onclick = function () { abrirFechamento(); };
 
   // ------------------------------------------------------------ partida
   if (!cfg.codigo || (!MODO_GOOGLE && !cfg.url)) abrirConfig();
