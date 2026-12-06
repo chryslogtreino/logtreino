@@ -549,7 +549,21 @@ function montarUnidade_(c, halter) {
   return c.unidade;
 }
 
+// Nunca bloqueia: se não entender, grava o texto inteiro na Obs, para conferir e corrigir depois.
 function interpretarRegras_(texto, rascunho) {
+  var r = interpretarRegrasBase_(texto, rascunho);
+  if (r.acao !== 'nao_entendi' || !String(texto || '').trim()) return r;
+  var ehCorrecao = rascunho && rascunho.series && rascunho.series.length && /corrigir|Não encontrei/.test(r.mensagem || '');
+  if (ehCorrecao) return r; // correção que não entendeu mantém o rascunho na tela
+  return {
+    acao: 'exercicio',
+    mensagem: 'Não consegui separar tudo. Gravei o texto inteiro na Obs. Confira, toque em Sim para gravar ou corrija por voz (ex.: "o nome é Handstand").',
+    exercicio: 'Sem identificar',
+    series: [{ serie: 1, tipo: '', carga: null, unidade: null, reps: null, obs: String(texto).trim() }]
+  };
+}
+
+function interpretarRegrasBase_(texto, rascunho) {
   var tk = prepararFala_(texto);
   if (tk.length && tk[0].n === 'nao') tk.shift();
   if (!tk.length) return naoEntendi_('Não ouvi nada. Fale o exercício e as séries.');
