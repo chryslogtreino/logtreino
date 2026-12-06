@@ -92,6 +92,7 @@ function api(corpo) {
       case 'interpretar': return interpretar_(corpo);
       case 'gravar': return gravar_(corpo);
       case 'fechar': return fechar_(corpo);
+      case 'descartar': return descartar_(corpo);
       default: return { ok: false, erro: 'Ação desconhecida.' };
     }
   } catch (err) {
@@ -160,6 +161,25 @@ function gravar_(c) {
     aba.getRange(inicio, 1, linhas.length, CAB_SERIES.length).setValues(linhas);
     aba.getRange(inicio, 1, linhas.length, 1).setNumberFormat('dd/mm/yyyy');
     return { ok: true, linhas: linhas.length };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** Apaga as séries de um treino que o atleta quer descartar (linhas cujo Registro começa com o id do treino). */
+function descartar_(c) {
+  if (!c.sessao) return { ok: false, erro: 'Treino sem identificação.' };
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var aba = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(ABA_SERIES);
+    if (!aba || aba.getLastRow() < 2) return { ok: true, apagadas: 0 };
+    var vals = aba.getRange(2, 9, aba.getLastRow() - 1, 1).getValues();
+    var apagadas = 0;
+    for (var i = vals.length - 1; i >= 0; i--) {
+      if (String(vals[i][0] || '').indexOf(c.sessao) === 0) { aba.deleteRow(i + 2); apagadas++; }
+    }
+    return { ok: true, apagadas: apagadas };
   } finally {
     lock.releaseLock();
   }
