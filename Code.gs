@@ -13,6 +13,9 @@ var ABA_SERIES = 'Séries';
 var ABA_SESSOES = 'Sessões';
 var CAB_SERIES = ['Data', 'Exercício', 'Série', 'Tipo', 'Carga', 'Unidade', 'Reps', 'Obs', 'Registro'];
 var CAB_SESSOES = ['Registro', 'Data', 'Início', 'Fim', 'Exercícios', 'Séries', 'Fadiga', 'Sensação'];
+// false = modo SEM CUSTO: entende a fala com regras, não usa IA, não precisa de chave.
+// true = usa o Claude Haiku (gasta, com trava mensal de LIMITE_MENSAL_REAIS).
+var USAR_CLAUDE = false;
 var MODELO = 'claude-haiku-5-5';
 // Preço do Haiku 5.5 em dólares por milhão de tokens (entrada / saída).
 var PRECO_ENTRADA = 0.10, PRECO_SAIDA = 0.50;
@@ -36,7 +39,7 @@ function configurar() {
   var temChave = !!props.getProperty('CLAUDE_API_KEY');
   Logger.log('Abas prontas.');
   Logger.log('Seu código de acesso (guarde, a página vai pedir): ' + codigo);
-  Logger.log(temChave ? 'Chave do Claude: OK.' : 'FALTA a chave do Claude: rode a função salvarChaveClaude depois de colar a chave nela.');
+  Logger.log(!USAR_CLAUDE ? 'Modo sem custo: não precisa de chave do Claude.' : (temChave ? 'Chave do Claude: OK.' : 'FALTA a chave do Claude: rode a função salvarChaveClaude depois de colar a chave nela.'));
 }
 
 /** Cole sua chave entre as aspas, rode a função uma vez e depois APAGUE a chave daqui. */
@@ -237,6 +240,12 @@ function interpretar_(c) {
   var nomes = nomesExistentes_();
   (c.nomesSessao || []).forEach(function (n) { if (nomes.indexOf(n) < 0) nomes.push(n); });
 
+  if (!USAR_CLAUDE) {
+    var rr = interpretarRegras_(texto, c.rascunho || null);
+    if (rr.exercicio) rr.exercicio = padronizarNome_(rr.exercicio, nomes);
+    rr.ok = true;
+    return rr;
+  }
   var partes = [];
   partes.push('NOMES JÁ USADOS:\n' + (nomes.length ? nomes.map(function (n) { return '- ' + n; }).join('\n') : '(nenhum ainda)'));
   if (c.rascunho) partes.push('RASCUNHO ATUAL:\n' + JSON.stringify(c.rascunho));
@@ -326,4 +335,324 @@ function verGasto() {
 function testarInterpretacao() {
   var r = interpretar_({ texto: 'Supino com halteres, série 1 aquecimento 12 kg 12 reps leve, série 2 válida 26 kg 8 reps pesado' });
   Logger.log(JSON.stringify(r, null, 2));
+}
+
+// ================================================================ MODO SEM CUSTO (regras, sem IA)
+// Entende a fala com regras simples, do jeito que o atleta costuma falar. Não gasta nada.
+// Para voltar a usar o Claude, troque USAR_CLAUDE para true no topo do arquivo.
+
+function semAcento_(s) { return String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); }
+function ehNumero_(s) { return /^\d+(\.\d+)?$/.test(s); }
+function ehInteiro_(s) { return /^\d+$/.test(s); }
+function tem_(obj, chave) { return Object.prototype.hasOwnProperty.call(obj, chave); }
+function capitalizar_(s) { s = String(s || '').trim(); return s ? s.charAt(0).toUpperCase() + s.slice(1) : ''; }
+function naoEntendi_(msg) { return { acao: 'nao_entendi', mensagem: msg, exercicio: '', series: [] }; }
+
+var NUM_PALAVRAS = { zero: 0, um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, onze: 11, doze: 12, treze: 13, catorze: 14, quatorze: 14, quinze: 15, dezesseis: 16, dezessete: 17, dezoito: 18, dezenove: 19, vinte: 20, trinta: 30, quarenta: 40, cinquenta: 50, sessenta: 60, setenta: 70, oitenta: 80, noventa: 90, cem: 100 };
+var ORDINAIS_PAL = { primeira: 1, primeiro: 1, segunda: 2, segundo: 2, terceira: 3, terceiro: 3, quarta: 4, quarto: 4, quinta: 5, quinto: 5, sexta: 6, sexto: 6, setima: 7, setimo: 7, oitava: 8, oitavo: 8, nona: 9, nono: 9, decima: 10, decimo: 10 };
+var PAL_SERIE = { serie: 1, series: 1 };
+var PAL_REPS = { rep: 1, reps: 1, repeticao: 1, repeticoes: 1, vez: 1, vezes: 1 };
+var PAL_PLACA = { placa: 1, placas: 1, plaqueta: 1, plaquetas: 1 };
+var PAL_KG = { kg: 1, kgs: 1, quilo: 1, quilos: 1, quilograma: 1, quilogramas: 1, kilo: 1, kilos: 1 };
+var PAL_VALIDA = { valida: 1, validas: 1, valido: 1, validos: 1, efetiva: 1, efetivo: 1 };
+var PAL_PREP = { prep: 1, preparacao: 1, preparatoria: 1, preparo: 1 };
+var PAL_PARADA = { serie: 1, series: 1, rep: 1, reps: 1, repeticao: 1, repeticoes: 1, vez: 1, vezes: 1, placa: 1, placas: 1, plaqueta: 1, plaquetas: 1, kg: 1, kgs: 1, quilo: 1, quilos: 1, quilograma: 1, quilogramas: 1, kilo: 1, kilos: 1, aquecimento: 1, preaquecimento: 1, valida: 1, validas: 1, valido: 1, validos: 1, efetiva: 1, efetivo: 1, prep: 1, preparacao: 1, preparatoria: 1, preparo: 1 };
+var PAL_ARTIGO_CORR = { a: 1, o: 1, as: 1, os: 1, na: 1, no: 1, nas: 1, nos: 1, da: 1, do: 1, pra: 1, para: 1 };
+var PAL_VERBO_CORR = { foi: 1, foram: 1, era: 1, eram: 1, e: 1, esta: 1, estao: 1, estava: 1, estavam: 1, fica: 1, ficou: 1, ficaram: 1, mudou: 1, mudaram: 1, passou: 1, passaram: 1, muda: 1, troca: 1, trocou: 1 };
+var PAL_IGNORAR = { de: 1, com: 1, e: 1, a: 1, o: 1, as: 1, os: 1, do: 1, da: 1, no: 1, na: 1, em: 1, pra: 1, para: 1, foi: 1, foram: 1, era: 1, eram: 1, sao: 1, um: 1, uma: 1, ao: 1, que: 1, por: 1, esta: 1, estao: 1, estava: 1, fica: 1, ficou: 1, ficaram: 1, mudou: 1, passou: 1 };
+
+// 1) Quebra a fala em palavras, guardando a versão original (com acento) e a versão sem acento.
+function tokensFala_(texto) {
+  var t = String(texto || '');
+  t = t.replace(/(\d),(\d)/g, '$1.$2');            // "2,5" vira "2.5"
+  t = t.replace(/(\d+)[ªº°]/g, '$1 ');              // "3ª" vira "3"
+  t = t.replace(/(\d+)a(?=\s+s[ée]ri)/gi, '$1 ');  // "3a série" vira "3 série"
+  t = t.replace(/[^\p{L}\p{N}\s.]/gu, ' ');         // tira pontuação e hífen
+  var out = [];
+  t.split(/\s+/).forEach(function (p) {
+    p = p.replace(/^\.+|\.+$/g, '');
+    if (p) out.push({ o: p, n: semAcento_(p) });
+  });
+  return out;
+}
+
+// 2) "vinte e cinco" vira 25, "dez" vira 10, "série um" vira 1.
+function numerosEmDigitos_(tk) {
+  var out = [], i = 0;
+  while (i < tk.length) {
+    var n = tk[i].n, prev = out[out.length - 1];
+    var ehUm = (n === 'um' || n === 'uma') && ((tk[i + 1] && /^(placas?|plaquetas?|kgs?|quilos?|kilos?|reps?|repeticoes|vezes|series?)$/.test(tk[i + 1].n)) || (prev && tem_(PAL_SERIE, prev.n)));
+    if (tem_(NUM_PALAVRAS, n) && ((n !== 'um' && n !== 'uma') || ehUm)) {
+      var total = NUM_PALAVRAS[n], j = i;
+      while (tk[j + 1] && tk[j + 1].n === 'e' && tk[j + 2] && tem_(NUM_PALAVRAS, tk[j + 2].n) && total >= 20 && total < 100 && total % 10 === 0 && NUM_PALAVRAS[tk[j + 2].n] < 10) {
+        total += NUM_PALAVRAS[tk[j + 2].n];
+        j += 2;
+      }
+      out.push({ o: String(total), n: String(total) });
+      i = j + 1;
+    } else {
+      out.push(tk[i]);
+      i++;
+    }
+  }
+  return out;
+}
+
+// 3) "5 placas e meia" vira 5.5 ; "meia placa" vira 0.5
+function meiaEmDecimal_(tk) {
+  var out = [];
+  for (var i = 0; i < tk.length; i++) {
+    var t = tk[i];
+    if (t.n === 'meia') {
+      // "5 e meia" ou "5 placas e meia" -> 5.5
+      var idx = out.length - 1;
+      if (idx >= 0 && out[idx].n === 'e') idx--;
+      var alvo = -1;
+      if (idx >= 0 && ehNumero_(out[idx].n)) alvo = idx;
+      else if (idx >= 1 && /^(placas?|plaquetas?|kg|quilos?|kilos?)$/.test(out[idx].n) && ehNumero_(out[idx - 1].n)) alvo = idx - 1;
+      if (alvo >= 0) {
+        out.length = idx + 1; // tira o "e" que ficou por último
+        var v = String(Number(out[alvo].n) + 0.5);
+        out[alvo] = { o: v, n: v };
+        continue;
+      }
+      var prox = tk[i + 1] ? tk[i + 1].n : '';
+      if (/^(placas?|plaquetas?|kg|quilos?|kilos?)$/.test(prox)) { out.push({ o: '0.5', n: '0.5' }); continue; }
+    }
+    out.push(t);
+  }
+  return out;
+}
+
+// 4) "a terceira série" vira "a 3 série"
+function ordinaisEmDigitos_(tk) {
+  return tk.map(function (t, i) {
+    if (!tem_(ORDINAIS_PAL, t.n)) return t;
+    var prox = tk[i + 1] ? tk[i + 1].n : '';
+    var ant = tk[i - 1] ? tk[i - 1].n : '';
+    if (tem_(PAL_SERIE, prox) || tem_(PAL_ARTIGO_CORR, ant)) { var v = String(ORDINAIS_PAL[t.n]); return { o: v, n: v }; }
+    return t;
+  });
+}
+
+function prepararFala_(texto) {
+  return ordinaisEmDigitos_(meiaEmDecimal_(numerosEmDigitos_(tokensFala_(texto))));
+}
+
+// 5) Separa a fala em blocos: um bloco para cada "série N". "3 séries de ..." vira 3 séries iguais.
+function segmentar_(tk) {
+  var segs = [{ num: null, qtd: 1, toks: [] }];
+  for (var i = 0; i < tk.length; i++) {
+    var t = tk[i], atual = segs[segs.length - 1], ult = atual.toks[atual.toks.length - 1];
+    if (t.n === 'serie') {
+      var num = null;
+      if (tk[i + 1] && ehInteiro_(tk[i + 1].n)) { num = parseInt(tk[i + 1].n, 10); i++; }
+      else if (ult && ehInteiro_(ult.n)) { num = parseInt(ult.n, 10); atual.toks.pop(); }
+      segs.push({ num: num, qtd: 1, toks: [] });
+    } else if (t.n === 'series') {
+      if (ult && ehInteiro_(ult.n)) { atual.toks.pop(); segs.push({ num: null, qtd: parseInt(ult.n, 10), toks: [] }); }
+      else segs.push({ num: null, qtd: 1, toks: [] });
+    } else {
+      atual.toks.push(t);
+    }
+  }
+  return segs;
+}
+
+function ehParada_(toks, i) {
+  var n = toks[i].n;
+  if (ehNumero_(n)) return true;
+  if (n === 'pre' && toks[i + 1] && toks[i + 1].n === 'aquecimento') return true;
+  return tem_(PAL_PARADA, n);
+}
+
+// O nome é tudo antes do primeiro número ou palavra de série/tipo/unidade.
+function nomeDaFala_(toks) {
+  var k = 0;
+  while (k < toks.length && !ehParada_(toks, k)) k++;
+  var palavras = toks.slice(0, k);
+  if (palavras.length && palavras[0].n === 'exercicio') palavras.shift();
+  var nome = palavras.map(function (t) { return t.o; }).join(' ');
+  return { nome: capitalizar_(nome), resto: toks.slice(k) };
+}
+
+// 6) Lê, de um bloco, o tipo, as repetições, a carga, a unidade e o comentário (obs).
+function lerCampos_(toks, halter) {
+  var usado = toks.map(function () { return false; });
+  var r = { tipo: undefined, reps: undefined, carga: undefined, unidade: undefined, obs: '' };
+  var i, n, a, b;
+
+  for (i = 0; i < toks.length && r.tipo === undefined; i++) {
+    n = toks[i].n;
+    if (n === 'pre' && toks[i + 1] && toks[i + 1].n === 'aquecimento') { r.tipo = 'pré-aquecimento'; usado[i] = usado[i + 1] = true; }
+    else if (n === 'preaquecimento') { r.tipo = 'pré-aquecimento'; usado[i] = true; }
+    else if (n === 'aquecimento') { r.tipo = 'aquecimento'; usado[i] = true; }
+    else if (tem_(PAL_PREP, n)) { r.tipo = 'prep'; usado[i] = true; }
+    else if (tem_(PAL_VALIDA, n)) { r.tipo = 'válida'; usado[i] = true; }
+  }
+
+  for (i = 0; i < toks.length; i++) {
+    if (!tem_(PAL_REPS, toks[i].n)) continue;
+    a = toks[i - 1]; b = toks[i + 1];
+    if (a && ehInteiro_(a.n) && !usado[i - 1]) { r.reps = parseInt(a.n, 10); usado[i - 1] = usado[i] = true; break; }
+    if (b && ehInteiro_(b.n) && !usado[i + 1]) { r.reps = parseInt(b.n, 10); usado[i] = usado[i + 1] = true; break; }
+  }
+
+  var lado = false;
+  for (i = 1; i < toks.length; i++) {
+    n = toks[i].n;
+    if (!usado[i] && !usado[i - 1] && (n === 'lado' || n === 'mao' || n === 'maos' || n === 'braco' || n === 'bracos') && (toks[i - 1].n === 'por' || toks[i - 1].n === 'cada')) {
+      lado = true; usado[i] = usado[i - 1] = true;
+    }
+  }
+
+  for (i = 0; i < toks.length; i++) {
+    n = toks[i].n;
+    if (n === 'sem' && toks[i + 1] && toks[i + 1].n === 'carga') { r.carga = null; r.unidade = null; usado[i] = usado[i + 1] = true; break; }
+    if (n === 'peso' && toks[i + 1] && toks[i + 1].n === 'corporal') { r.carga = null; r.unidade = null; usado[i] = usado[i + 1] = true; break; }
+    if (n === 'peso' && toks[i + 1] && toks[i + 1].n === 'do' && toks[i + 2] && toks[i + 2].n === 'corpo') { r.carga = null; r.unidade = null; usado[i] = usado[i + 1] = usado[i + 2] = true; break; }
+  }
+
+  if (r.carga === undefined) {
+    for (i = 0; i < toks.length; i++) {
+      if (usado[i] || !ehNumero_(toks[i].n)) continue;
+      b = toks[i + 1];
+      if (b && !usado[i + 1] && tem_(PAL_PLACA, b.n)) { r.carga = parseFloat(toks[i].n); r.unidade = 'placas'; usado[i] = usado[i + 1] = true; break; }
+      if (b && !usado[i + 1] && tem_(PAL_KG, b.n)) { r.carga = parseFloat(toks[i].n); r.unidade = 'kg'; usado[i] = usado[i + 1] = true; break; }
+    }
+  }
+  if (r.carga === undefined) {
+    for (i = 0; i < toks.length; i++) {
+      if (!usado[i] && ehNumero_(toks[i].n)) { r.carga = parseFloat(toks[i].n); usado[i] = true; break; }
+    }
+  }
+  if (lado && r.carga !== undefined && r.carga !== null && (r.unidade === undefined || r.unidade === 'kg')) r.unidade = 'kg/lado';
+
+  var resto = [];
+  toks.forEach(function (t, k) { if (!usado[k] && !tem_(PAL_IGNORAR, t.n)) resto.push(t.o); });
+  r.obs = resto.join(' ');
+  return r;
+}
+
+// Unidade final de uma série nova: halteres são sempre "kg/lado" quando o peso é em kg.
+function montarUnidade_(c, halter) {
+  if (c.carga === undefined || c.carga === null) return null;
+  if (!c.unidade || c.unidade === 'kg') return halter ? 'kg/lado' : (c.unidade || 'kg');
+  return c.unidade;
+}
+
+function interpretarRegras_(texto, rascunho) {
+  var tk = prepararFala_(texto);
+  if (tk.length && tk[0].n === 'nao') tk.shift();
+  if (!tk.length) return naoEntendi_('Não ouvi nada. Fale o exercício e as séries.');
+
+  var p = tk[0].n;
+  var temRascunho = !!(rascunho && rascunho.series && rascunho.series.length);
+  var correcao = temRascunho && (tem_(PAL_ARTIGO_CORR, p) || tem_(PAL_VERBO_CORR, p) || tem_(PAL_SERIE, p) || ehNumero_(p) || p === 'todas' || p === 'todos' || p === 'nome');
+  if (correcao) return corrigirRascunho_(tk, rascunho);
+
+  var segs = segmentar_(tk);
+  var cab = nomeDaFala_(segs[0].toks);
+  segs[0].toks = cab.resto;
+  if (!cab.nome) return naoEntendi_('Não ouvi o nome do exercício. Fale o nome primeiro, depois as séries.');
+  var halter = /halter/.test(semAcento_(cab.nome));
+
+  var series = [], numeros = [], ultimo = 0;
+  segs.forEach(function (seg) {
+    var c = lerCampos_(seg.toks, halter);
+    var temAlgo = c.carga !== undefined || c.reps !== undefined || c.tipo !== undefined || !!c.obs;
+    if (!temAlgo && seg.num === null) return;
+    if (seg.num !== null) numeros.push(seg.num);
+    for (var k = 0; k < seg.qtd; k++) {
+      var num = (k === 0 && seg.num !== null) ? seg.num : ultimo + 1;
+      ultimo = num;
+      series.push({
+        serie: num,
+        tipo: c.tipo || 'válida',
+        carga: c.carga === undefined ? null : c.carga,
+        unidade: montarUnidade_(c, halter),
+        reps: c.reps === undefined ? null : c.reps,
+        obs: c.obs || ''
+      });
+    }
+  });
+
+  for (var q = 1; q < numeros.length; q++) {
+    if (numeros[q] <= numeros[q - 1]) return naoEntendi_('Parece que falou mais de um exercício. Fale um por vez.');
+  }
+  if (!series.length) return naoEntendi_('Não entendi as séries. Exemplo: Supino com halteres, série 1 aquecimento 12 kg 12 reps leve.');
+  return { acao: 'exercicio', mensagem: '', exercicio: cab.nome, series: series };
+}
+
+// Correção do rascunho que está na tela: "a 3ª série foram 4 placas", "o nome é ...", "todas as séries foram 10 reps".
+function corrigirRascunho_(tk, rascunho) {
+  var series = JSON.parse(JSON.stringify(rascunho.series));
+  var exercicio = rascunho.exercicio || '';
+  var halter = /halter/.test(semAcento_(exercicio));
+
+  // Nome novo
+  for (var k = 0; k < Math.min(3, tk.length); k++) {
+    if (tk[k].n === 'nome' || tk[k].n === 'exercicio') {
+      for (var m = k + 1; m < tk.length; m++) {
+        if (tk[m].n === 'e') {
+          var novo = tk.slice(m + 1).map(function (t) { return t.o; }).join(' ').trim();
+          if (novo) return { acao: 'correcao', mensagem: '', exercicio: capitalizar_(novo), series: series };
+          break;
+        }
+      }
+      break;
+    }
+  }
+
+  // Qual série (ou todas)
+  var usado = tk.map(function () { return false; });
+  var todas = false, alvo = null;
+  for (var i = 0; i < tk.length; i++) {
+    var n = tk[i].n, prox = tk[i + 1] ? tk[i + 1].n : '', ant = tk[i - 1] ? tk[i - 1].n : '';
+    if ((n === 'todas' || n === 'todos') && !usado[i]) {
+      todas = true; usado[i] = true;
+      for (var j = i + 1; j < tk.length && (tem_(PAL_ARTIGO_CORR, tk[j].n) || tem_(PAL_SERIE, tk[j].n)); j++) usado[j] = true;
+      continue;
+    }
+    if (alvo === null && !todas && ehInteiro_(n) && tem_(PAL_SERIE, prox)) { alvo = parseInt(n, 10); usado[i] = usado[i + 1] = true; continue; }
+    if (alvo === null && !todas && tem_(PAL_SERIE, n) && ehInteiro_(prox)) { alvo = parseInt(prox, 10); usado[i] = usado[i + 1] = true; i++; continue; }
+    if (alvo === null && !todas && ehInteiro_(n) && tem_(PAL_ARTIGO_CORR, ant) && tem_(PAL_VERBO_CORR, prox)) { alvo = parseInt(n, 10); usado[i] = true; continue; }
+  }
+
+  var indices;
+  if (todas) {
+    indices = series.map(function (s, q) { return q; });
+  } else if (alvo !== null) {
+    var achou = -1;
+    series.forEach(function (s, q) { if (s.serie === alvo) achou = q; });
+    if (achou < 0) return naoEntendi_('Não encontrei a série ' + alvo + ' no rascunho.');
+    indices = [achou];
+  } else if (series.length === 1) {
+    indices = [0];
+  } else {
+    return naoEntendi_('Qual série você quer corrigir? Exemplo: "a 3ª série foram 4 placas".');
+  }
+
+  var resto = tk.filter(function (t, q) { return !usado[q]; });
+  var c = lerCampos_(resto, halter);
+  if (c.tipo === undefined && c.reps === undefined && c.carga === undefined && !c.obs) {
+    return naoEntendi_('Não entendi o que corrigir. Exemplo: "a 3ª série foram 4 placas".');
+  }
+  indices.forEach(function (q) {
+    var s = series[q];
+    if (c.tipo !== undefined) s.tipo = c.tipo;
+    if (c.reps !== undefined) s.reps = c.reps;
+    if (c.carga !== undefined) {
+      s.carga = c.carga;
+      if (c.carga === null) { s.unidade = null; }
+      else {
+        var u = c.unidade;
+        if (u === undefined) u = s.unidade || 'kg';
+        if (u === 'kg' && halter) u = 'kg/lado';
+        s.unidade = u;
+      }
+    }
+    if (c.obs) s.obs = c.obs;
+  });
+  return { acao: 'correcao', mensagem: '', exercicio: exercicio, series: series };
 }
