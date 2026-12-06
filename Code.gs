@@ -13,7 +13,12 @@ var ABA_SERIES = 'Séries';
 var ABA_SESSOES = 'Sessões';
 var CAB_SERIES = ['Data', 'Exercício', 'Série', 'Tipo', 'Carga', 'Unidade', 'Reps', 'Obs', 'Registro'];
 var CAB_SESSOES = ['Registro', 'Data', 'Início', 'Fim', 'Exercícios', 'Séries', 'Fadiga', 'Sensação'];
-var MODELO = 'claude-opus-5-5';
+var MODELO = 'claude-haiku-5-5';
+// Preço do Haiku 5.5 em dólares por milhão de tokens (entrada / saída).
+var PRECO_ENTRADA = 0.10, PRECO_SAIDA = 0.50;
+// TRAVA DE GASTO: quando o gasto do mês passar deste valor, o sistema para de chamar o Claude até o mês virar.
+var LIMITE_MENSAL_REAIS = 10;
+var COTACAO_DOLAR = 6; // R$ por US$ (valor aproximado, de propósito um pouco alto para errar a favor)
 
 // ---------------------------------------------------------------- instalação
 
@@ -253,16 +258,14 @@ function chamarClaude_(sistema, conteudo) {
     model: MODELO,
     max_tokens: 8000,
     output_config: { effort: 'low', format: { type: 'json_schema', schema: ESQUEMA } },
-    fallbacks: 'default',
     system: sistema,
     messages: [{ role: 'user', content: conteudo }]
   };
-  var resp = enviarClaude_(chave, corpo, true);
-  // Se a conta não aceitar o recurso de reserva (fallbacks), tenta de novo sem ele.
-  if (resp.getResponseCode() === 400 && /fallback/i.test(resp.getContentText())) {
-    delete corpo.fallbacks;
-    resp = enviarClaude_(chave, corpo, false);
+  var gasto = gastoDoMes_();
+  if (gasto.reais >= LIMITE_MENSAL_REAIS) {
+    throw new Error('Limite de R$ ' + LIMITE_MENSAL_REAIS + ' do mês atingido. O Claude volta a funcionar no mês que vem (ou aumente LIMITE_MENSAL_REAIS no Code.gs).');
   }
+  var resp = enviarClaude_(chave, corpo);
   var codigo = resp.getResponseCode();
   var json = {};
   try { json = JSON.parse(resp.getContentText()); } catch (e) { /* segue */ }
@@ -272,19 +275,51 @@ function chamarClaude_(sistema, conteudo) {
     if (codigo === 429 || codigo === 529) throw new Error('Claude ocupado agora. Tente de novo em instantes.');
     throw new Error('Erro do Claude (' + codigo + '): ' + msg);
   }
+  registrarGasto_(json.usage);
   if (json.stop_reason === 'refusal') return { acao: 'nao_entendi', mensagem: 'Não consegui interpretar. Tente falar de outro jeito.', exercicio: '', series: [] };
   if (json.stop_reason === 'max_tokens') throw new Error('Resposta do Claude veio cortada. Tente falar em partes menores.');
   var textoResp = (json.content || []).filter(function (b) { return b.type === 'text'; }).map(function (b) { return b.text; }).join('');
   return JSON.parse(textoResp);
 }
 
-function enviarClaude_(chave, corpo, comFallback) {
+function enviarClaude_(chave, corpo) {
   var headers = { 'x-api-key': chave, 'anthropic-version': '2026-10-21' };
-  if (comFallback) headers['anthropic-beta'] = 'server-side-fallback-2026-07-01';
   return UrlFetchApp.fetch('https://api.anthropic.com/v1/messages', {
     method: 'post', contentType: 'application/json', headers: headers,
     payload: JSON.stringify(corpo), muteHttpExceptions: true
   });
+}
+
+// ---------------------------------------------------------------- controle de gasto
+
+function mesAtual_() { var d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1); }
+
+function gastoDoMes_() {
+  var props = PropertiesService.getScriptProperties();
+  var dolares = props.getProperty('GASTO_MES') === mesAtual_() ? Number(props.getProperty('GASTO_US') || 0) : 0;
+  return { dolares: dolares, reais: dolares * COTACAO_DOLAR };
+}
+
+function registrarGasto_(uso) {
+  if (!uso) return;
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var entrada = (uso.input_tokens || 0) + (uso.cache_creation_input_tokens || 0) + (uso.cache_read_input_tokens || 0);
+    var custo = (entrada * PRECO_ENTRADA + (uso.output_tokens || 0) * PRECO_SAIDA) / 1e6;
+    var props = PropertiesService.getScriptProperties();
+    var atual = gastoDoMes_().dolares;
+    props.setProperty('GASTO_MES', mesAtual_());
+    props.setProperty('GASTO_US', String(atual + custo));
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** Rode pelo editor para ver quanto já foi gasto no mês (aparece no Registro de execução). */
+function verGasto() {
+  var g = gastoDoMes_();
+  Logger.log('Gasto estimado neste mês: US$ ' + g.dolares.toFixed(4) + ' (~R$ ' + g.reais.toFixed(2) + ') de um limite de R$ ' + LIMITE_MENSAL_REAIS);
 }
 
 /** Teste rápido pelo editor: rode e veja o resultado em "Registro de execução". */

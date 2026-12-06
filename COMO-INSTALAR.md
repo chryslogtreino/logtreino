@@ -19,7 +19,7 @@ Faça os passos 1 a 5 no computador. Fica mais fácil.
 5. Clique no disquete (💾 Salvar).
 
 ## 3. Chave do Claude (é o que "entende" o que você fala)
-1. Entre em https://platform.claude.com (Claude Console), crie a conta e adicione crédito na parte de cobrança (Billing). US$ 5 duram bastante: estimo 2 a 3 centavos de dólar por exercício interpretado.
+1. Entre em https://platform.claude.com (Claude Console), crie a conta e adicione crédito na parte de cobrança (Billing). Compre o **mínimo que o site deixar** e **deixe a recarga automática (auto-reload) DESLIGADA**: assim, quando o crédito acabar, simplesmente para, sem cobrar mais nada no cartão. Com o modelo Haiku, estimo menos de R$ 0,10 por treino.
 2. Abra https://platform.claude.com/keys/api-keys → **Criar chave**. Se perguntar como conectar, escolha **Continuar com uma chave de API**. Dê um nome (ex.: Logtreino). Em **Escopo**, deixe o workspace padrão (**não** escolha "Organização"). Copie a chave na hora: ela aparece uma vez só e começa com `sk-ant-`.
 3. No Apps Script, abra o `Code.gs`, ache a linha `var chave = 'COLE_SUA_CHAVE_AQUI';` e cole a chave no lugar de `COLE_SUA_CHAVE_AQUI` (mantendo as aspas).
 4. Lá em cima, no seletor de funções, escolha **salvarChaveClaude** e clique em **Executar**.
@@ -53,6 +53,11 @@ Faça os passos 1 a 5 no computador. Fica mais fácil.
 3. Para falar, toque no campo "Digite, se preferir…" e use o **microfone do teclado** do celular. O Google bloqueia o botão de microfone da própria página.
 
 **Atalho na tela inicial:** no Chrome, menu ⋮ → **Adicionar à tela inicial**.
+
+## Quanto custa e como travar
+- O sistema usa o Claude **Haiku**, o modelo mais barato. Pela minha estimativa, um treino de 10 exercícios custa centavos (bem menos de R$ 0,10).
+- **Trava 1 (no seu sistema):** o `Code.gs` soma o gasto e, ao passar de **R$ 10 no mês**, para de chamar o Claude até o mês virar. A página mostra o aviso. Para mudar o valor, troque `LIMITE_MENSAL_REAIS = 10` no `Code.gs` e publique uma nova versão (Implantar → Gerenciar implantações → lápis → Nova versão). Para ver quanto já foi gasto, rode a função **verGasto**.
+- **Trava 2 (no Claude Console):** crédito pré-pago com recarga automática desligada. Mesmo que algo dê errado, nunca passa do crédito que você colocou.
 
 ## Como usar
 - **Iniciar treino**: data e hora são automáticas. "Alterar data" serve para lançar treino de dia anterior (futuro é bloqueado).
