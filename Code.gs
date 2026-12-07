@@ -17,7 +17,7 @@ var CAB_SESSOES = ['Registro', 'Data', 'Início', 'Fim', 'Exercícios', 'Séries
 // true = usa o Claude Haiku (gasta, com trava mensal de LIMITE_MENSAL_REAIS).
 var USAR_CLAUDE = false;
 // Versão mostrada na tela inicial: se aparecer a antiga, a planilha ainda não recebeu o Deploy novo.
-var VERSAO = 'v12 (07/12)';
+var VERSAO = 'v13 (07/12)';
 var MODELO = 'claude-haiku-5-5';
 // Preço do Haiku 5.5 em dólares por milhão de tokens (entrada / saída).
 var PRECO_ENTRADA = 0.10, PRECO_SAIDA = 0.50;
@@ -322,7 +322,7 @@ function consultar_(texto) {
       var num = parseFloat(String(l[2]).replace(/[^0-9.,]/g, '').replace(',', '.'));
       return { serie: l[2], num: isNaN(num) ? 9999 : num, ordem: x.ordem, tipo: l[3], carga: l[4], unidade: l[5], reps: l[6], obs: l[7] };
     })
-    .sort(function (a, b) { return (a.num - b.num) || (a.ordem - b.ordem); })
+    .sort(function (a, b) { return a.ordem - b.ordem; })
     .map(function (s) { return { serie: s.serie, tipo: s.tipo, carga: s.carga, unidade: s.unidade, reps: s.reps, obs: s.obs }; });
   return { ok: true, consulta: true, exercicio: melhor, data: dataBR_(new Date(ultima)), series: series };
 }
