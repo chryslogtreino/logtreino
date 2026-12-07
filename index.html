@@ -176,12 +176,10 @@ footer.rodape{flex-shrink:0;padding:12px 16px calc(16px + env(safe-area-inset-bo
   <div class="caixa" style="margin-top:20px">
     <span class="rot">FADIGA</span>
     <div class="escala" id="esc-fadiga"></div>
-    <div class="legenda"><span>1 descansado</span><span>5 exausto</span></div>
   </div>
   <div class="caixa" style="margin-top:14px">
     <span class="rot">SENSAÇÃO</span>
     <div class="escala" id="esc-sensacao"></div>
-    <div class="legenda"><span>1 ruim</span><span>5 ótima</span></div>
   </div>
   <div class="erro" id="fechar-erro" style="margin-top:12px"></div>
   <div style="flex:1"></div>
@@ -520,11 +518,21 @@ footer.rodape{flex-shrink:0;padding:12px 16px calc(16px + env(safe-area-inset-bo
 
   // ------------------------------------------------------------ fechamento
   var notas = { fadiga: 0, sensacao: 0 };
+  // Emojis no lugar dos números. A planilha continua gravando 1 a 5.
+  var OPCOES = {
+    fadiga: [['😌', 'descansado'], ['🙂', 'leve'], ['😐', 'normal'], ['😓', 'cansado'], ['🥵', 'exausto']],
+    sensacao: [['🤒', 'ruim'], ['😕', 'fraco'], ['😐', 'ok'], ['🔥', 'bom'], ['🚀', 'excelente']]
+  };
   function escala(id, chave) {
     var el = $(id); el.innerHTML = '';
-    [1, 2, 3, 4, 5].forEach(function (n) {
+    OPCOES[chave].forEach(function (op, i) {
+      var n = i + 1;
       var b = document.createElement('button');
-      b.textContent = n; b.setAttribute('aria-label', chave + ' ' + n);
+      var em = document.createElement('span'); em.style.fontSize = '22px'; em.style.lineHeight = '1'; em.textContent = op[0];
+      var rot = document.createElement('span'); rot.style.fontSize = '10px'; rot.style.display = 'block'; rot.style.marginTop = '4px'; rot.textContent = op[1];
+      b.appendChild(em); b.appendChild(rot);
+      b.style.minHeight = '64px';
+      b.setAttribute('aria-label', chave + ' ' + n + ', ' + op[1]);
       if (notas[chave] === n) b.className = 'sel';
       b.onclick = function () { notas[chave] = n; escala(id, chave); $('salvar-treino').disabled = !(notas.fadiga && notas.sensacao); };
       el.appendChild(b);
