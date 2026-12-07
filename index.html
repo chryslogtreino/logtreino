@@ -40,6 +40,8 @@ header.topo{height:64px;flex-shrink:0;display:flex;align-items:center;gap:8px;pa
 .bolha-erro{align-self:stretch;border:1px solid #5a2f26;background:#1d1210;border-radius:14px;padding:12px 14px;font-size:14px;display:flex;flex-direction:column;gap:10px}
 .rasc{align-self:stretch;background:var(--card);border:1px solid #3A3222;border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:12px}
 .rasc.feito{opacity:.6}
+.ed{cursor:pointer;border-bottom:1px dashed #4A4536}
+.edit{min-width:0;width:100%;box-sizing:border-box;background:var(--bg);color:var(--txt);border:1px solid var(--gold);border-radius:6px;padding:4px 6px;font:13px Inter,system-ui,sans-serif}
 .rasc h2{margin:0;font-size:19px;font-weight:600}
 .etq{font-size:11px;font-weight:600;letter-spacing:.14em;color:var(--gold)}
 .grade{display:grid;grid-template-columns:22px 92px 1fr 36px minmax(44px,auto);gap:6px;align-items:center;font-size:13px;padding:8px 6px;border-radius:8px}
@@ -360,16 +362,27 @@ footer.rodape{flex-shrink:0;padding:12px 16px calc(16px + env(safe-area-inset-bo
       else if (m.t === 'ok') h.push('<div class="bolha-ok"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>' + esc(m.txt) + '</div>');
       else if (m.t === 'erro') h.push('<div class="bolha-erro"><span>' + esc(m.txt) + '</span>' + (m.repetir ? '<button class="btn-linha" data-repetir="' + m.n + '" style="align-self:flex-start">Tentar de novo</button>' : '') + '</div>');
       else if (m.t === 'rasc') h.push(htmlRascunho(m));
+      else if (m.t === 'consulta') h.push(htmlConsulta(m));
     });
     if (ocupado) h.push('<div class="carregando"><span class="ponto"></span><span class="ponto"></span><span class="ponto"></span> Interpretando…</div>');
     $('chat').innerHTML = h.join('');
     $('chat').scrollTop = $('chat').scrollHeight;
   }
+  function htmlConsulta(m) {
+    var linhas = m.series.length ? m.series.map(function (s) {
+      var carga = (s.carga === null || s.carga === undefined || s.carga === '') ? '—' : String(s.carga).replace('.', ',') + (s.unidade ? ' ' + s.unidade : '');
+      return '<div class="grade"><span style="color:var(--mut)">' + esc(s.serie) + '</span><span>' + esc(fmtTipo(s.tipo) || '—') + '</span><span style="font-weight:600">' + esc(carga) + '</span><span class="dir">' + esc(s.reps == null || s.reps === '' ? '—' : s.reps) + '</span><span class="dir" style="color:var(--txt2)">' + esc(s.obs || '—') + '</span></div>';
+    }).join('') : '<div class="sub">Sem séries.</div>';
+    return '<section class="rasc feito"><div style="display:flex;flex-direction:column;gap:3px"><span class="etq">ÚLTIMO TREINO · ' + esc(m.data) + '</span><h2>' + esc(m.exercicio) + '</h2></div>' +
+      '<div style="display:flex;flex-direction:column;gap:2px"><div class="grade cab"><span>#</span><span>Tipo</span><span>Carga</span><span class="dir">Reps</span><span class="dir">Obs</span></div>' + linhas + '</div></section>';
+  }
+
   function htmlRascunho(m) {
     var ativo = m.status === 'pendente' || m.status === 'corrigindo' || m.status === 'falhou';
     var etq = { pendente: 'RASCUNHO · CONFIRA', corrigindo: 'CORRIGINDO · FALE O QUE MUDOU', gravando: 'GRAVANDO…', falhou: 'NÃO GRAVOU · TENTE DE NOVO', gravado: 'GRAVADO', descartado: 'DESCARTADO' }[m.status];
     var linhas = m.series.map(function (s, i) {
-      return '<div class="grade' + (m.mudou && m.mudou.indexOf(i) >= 0 ? ' mudou' : '') + '"><span style="color:var(--mut)">' + esc(s.serie) + '</span><span>' + esc(fmtTipo(s.tipo)) + '</span><span style="font-weight:600">' + esc(fmtCarga(s)) + '</span><span class="dir">' + esc(s.reps == null ? '—' : s.reps) + '</span><span class="dir" style="color:var(--txt2)">' + esc(s.obs || '—') + '</span></div>';
+      var ed = function (campo, txt, extra) { return '<span class="ed" data-rid="' + esc(m.id) + '" data-i="' + i + '" data-campo="' + campo + '" style="' + (extra || '') + '">' + txt + '</span>'; };
+      return '<div class="grade' + (m.mudou && m.mudou.indexOf(i) >= 0 ? ' mudou' : '') + '"><span style="color:var(--mut)">' + esc(s.serie) + '</span>' + ed('tipo', esc(fmtTipo(s.tipo) || '—')) + ed('carga', esc(fmtCarga(s)), 'font-weight:600') + ed('reps', esc(s.reps == null ? '—' : s.reps), 'text-align:right') + ed('obs', esc(s.obs || '—'), 'text-align:right;color:var(--txt2)') + '</div>';
     }).join('');
     var botoes = '';
     if (m.status === 'pendente') botoes = '<div class="acoes"><button class="btn-cinza" data-nao="' + m.id + '">Não</button><button class="btn-ouro" data-sim="' + m.id + '">Sim, gravar</button></div>';
@@ -380,12 +393,44 @@ footer.rodape{flex-shrink:0;padding:12px 16px calc(16px + env(safe-area-inset-bo
   }
 
   $('chat').addEventListener('click', function (ev) {
+    var c = ev.target.closest && ev.target.closest('.ed');
+    if (c) { editarCelula(c); return; }
     var b = ev.target.closest('button'); if (!b) return;
     if (b.dataset.sim) gravarRascunho(b.dataset.sim);
     else if (b.dataset.nao) { var r = rascunho(b.dataset.nao); r.status = 'corrigindo'; est.alvo = r.id; est.msgs.push({ t: 'sis', txt: 'O que mudou? Fale só a correção. Ex.: “a 3ª série foram 4 placas”.' }); salvar(); pintarChat(); }
     else if (b.dataset.descartar) { var d = rascunho(b.dataset.descartar); d.status = 'descartado'; est.alvo = null; est.msgs.push({ t: 'sis', txt: d.exercicio + ' descartado, nada foi gravado.' }); salvar(); pintarChat(); }
     else if (b.dataset.repetir) { var e = est.msgs[Number(b.dataset.repetir)]; e.repetir = false; salvar(); interpretar(e.texto, true); }
   });
+
+  // Toque numa célula do rascunho: troca por um campo para digitar. Sai com Enter ou tocando fora.
+  function editarCelula(el) {
+    var r = rascunho(el.dataset.rid);
+    if (!r || ['gravando', 'gravado', 'descartado'].indexOf(r.status) >= 0) return;
+    var i = Number(el.dataset.i), campo = el.dataset.campo, sr = r.series[i];
+    if (!sr) return;
+    var atual = campo === 'carga' ? (sr.carga == null ? '' : String(sr.carga).replace('.', ','))
+      : campo === 'reps' ? (sr.reps == null ? '' : String(sr.reps))
+      : campo === 'tipo' ? (sr.tipo || '') : (sr.obs || '');
+    var inp = document.createElement('input');
+    inp.className = 'edit'; inp.value = atual; inp.setAttribute('aria-label', campo);
+    el.replaceWith(inp); inp.focus(); inp.select();
+    var feito = false;
+    function gravarEdicao() {
+      if (feito) return; feito = true;
+      var v = inp.value.trim();
+      if (campo === 'carga') {
+        var n = parseFloat(v.replace(',', '.'));
+        sr.carga = (v === '' || isNaN(n)) ? null : n;
+        if (sr.carga === null) sr.unidade = null; else if (!sr.unidade) sr.unidade = 'kg';
+      } else if (campo === 'reps') {
+        var k = parseInt(v, 10); sr.reps = (v === '' || isNaN(k)) ? null : k;
+      } else if (campo === 'tipo') sr.tipo = v.toLowerCase();
+      else sr.obs = v;
+      salvar(); pintarChat();
+    }
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); inp.blur(); } });
+    inp.addEventListener('blur', gravarEdicao);
+  }
 
   function enviar(texto) {
     texto = (texto || '').trim(); if (!texto || ocupado) return;
@@ -401,6 +446,10 @@ footer.rodape{flex-shrink:0;padding:12px 16px calc(16px + env(safe-area-inset-bo
     ocupado = true; pintarChat();
     chamar(corpo).then(function (r) {
       ocupado = false;
+      if (r.consulta) {
+        est.msgs.push({ t: 'consulta', exercicio: r.exercicio, data: r.data, series: r.series });
+        salvar(); pintarChat(); return;
+      }
       if (r.acao === 'fim') { salvar(); pintarChat(); abrirFechamento(); return; }
       if (r.acao === 'nao_entendi' || !r.series || !r.series.length) {
         est.msgs.push({ t: 'sis', txt: r.mensagem || 'Não entendi. Fale o nome do exercício e as séries com carga e repetições.' });

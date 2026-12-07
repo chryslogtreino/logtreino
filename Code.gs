@@ -17,7 +17,7 @@ var CAB_SESSOES = ['Registro', 'Data', 'Início', 'Fim', 'Exercícios', 'Séries
 // true = usa o Claude Haiku (gasta, com trava mensal de LIMITE_MENSAL_REAIS).
 var USAR_CLAUDE = false;
 // Versão mostrada na tela inicial: se aparecer a antiga, a planilha ainda não recebeu o Deploy novo.
-var VERSAO = 'v10 (06/12 22:10)';
+var VERSAO = 'v11 (06/12 22:40)';
 var MODELO = 'claude-haiku-5-5';
 // Preço do Haiku 5.5 em dólares por milhão de tokens (entrada / saída).
 var PRECO_ENTRADA = 0.10, PRECO_SAIDA = 0.50;
@@ -259,6 +259,7 @@ var INSTRUCOES = [
 function interpretar_(c) {
   var texto = String(c.texto || '').trim();
   if (!texto) return { ok: false, erro: 'Não recebi nenhum texto.' };
+  if (isConsulta_(texto)) return consultar_(texto);
   var nomes = nomesExistentes_();
   (c.nomesSessao || []).forEach(function (n) { if (nomes.indexOf(n) < 0) nomes.push(n); });
 
@@ -280,6 +281,43 @@ function interpretar_(c) {
   }
   r.ok = true;
   return r;
+}
+
+// ---------------------------------------------------------------- consulta (não grava nada)
+
+/** "quanto fiz no supino?", "qual foi o último treino de remada?" */
+function isConsulta_(texto) {
+  var n = semAcento_(texto);
+  return /\b(quanto|quantas?|quais|qual|ultim[oa]|mostr[ae]r?|lembr[ae]|ver)\b/.test(n)
+    && !/\b(serie|series|reps?|repeticoes|placas?|kgs?|quilos?|kilos?)\b/.test(n)
+    && !/\d/.test(n);
+}
+
+function dataBR_(d) { return ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2) + '/' + d.getFullYear(); }
+
+function consultar_(texto) {
+  var naoAchou = { ok: true, consulta: false, acao: 'nao_entendi', mensagem: 'Não achei esse exercício. Fale o nome do jeito que você costuma falar.', series: [] };
+  var alvo = normalizar_(texto).split(' ');
+  var melhor = '', tamanho = 0;
+  nomesExistentes_().forEach(function (nome) {
+    var toks = normalizar_(nome).split(' ').filter(Boolean);
+    var bate = toks.length && toks.every(function (t) { return alvo.indexOf(t) >= 0; });
+    var tam = toks.join(' ').length;
+    if (bate && tam > tamanho) { melhor = nome; tamanho = tam; }
+  });
+  if (!melhor) return naoAchou;
+  var aba = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(ABA_SERIES);
+  if (!aba || aba.getLastRow() < 2) return naoAchou;
+  var chave = normalizar_(melhor);
+  var linhas = aba.getRange(2, 1, aba.getLastRow() - 1, 8).getValues().filter(function (l) {
+    return l[0] && typeof l[0].getTime === 'function' && normalizar_(l[1]) === chave;
+  });
+  if (!linhas.length) return naoAchou;
+  var ultima = linhas.reduce(function (m, l) { return l[0].getTime() > m ? l[0].getTime() : m; }, 0);
+  var series = linhas.filter(function (l) { return l[0].getTime() === ultima; })
+    .map(function (l) { return { serie: l[2], tipo: l[3], carga: l[4], unidade: l[5], reps: l[6], obs: l[7] }; })
+    .sort(function (a, b) { return a.serie - b.serie; });
+  return { ok: true, consulta: true, exercicio: melhor, data: dataBR_(new Date(ultima)), series: series };
 }
 
 function chamarClaude_(sistema, conteudo) {
