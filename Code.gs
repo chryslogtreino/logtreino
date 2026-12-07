@@ -17,7 +17,7 @@ var CAB_SESSOES = ['Registro', 'Data', 'Início', 'Fim', 'Exercícios', 'Séries
 // true = usa o Claude Haiku (gasta, com trava mensal de LIMITE_MENSAL_REAIS).
 var USAR_CLAUDE = false;
 // Versão mostrada na tela inicial: se aparecer a antiga, a planilha ainda não recebeu o Deploy novo.
-var VERSAO = 'v11 (06/12 22:40)';
+var VERSAO = 'v12 (07/12)';
 var MODELO = 'claude-haiku-5-5';
 // Preço do Haiku 5.5 em dólares por milhão de tokens (entrada / saída).
 var PRECO_ENTRADA = 0.10, PRECO_SAIDA = 0.50;
@@ -309,14 +309,21 @@ function consultar_(texto) {
   var aba = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(ABA_SERIES);
   if (!aba || aba.getLastRow() < 2) return naoAchou;
   var chave = normalizar_(melhor);
-  var linhas = aba.getRange(2, 1, aba.getLastRow() - 1, 8).getValues().filter(function (l) {
-    return l[0] && typeof l[0].getTime === 'function' && normalizar_(l[1]) === chave;
+  var todas = aba.getRange(2, 1, aba.getLastRow() - 1, 8).getValues();
+  var linhas = [];
+  todas.forEach(function (l, i) {
+    if (l[0] && typeof l[0].getTime === 'function' && normalizar_(l[1]) === chave) linhas.push({ l: l, ordem: i });
   });
   if (!linhas.length) return naoAchou;
-  var ultima = linhas.reduce(function (m, l) { return l[0].getTime() > m ? l[0].getTime() : m; }, 0);
-  var series = linhas.filter(function (l) { return l[0].getTime() === ultima; })
-    .map(function (l) { return { serie: l[2], tipo: l[3], carga: l[4], unidade: l[5], reps: l[6], obs: l[7] }; })
-    .sort(function (a, b) { return a.serie - b.serie; });
+  var ultima = linhas.reduce(function (m, x) { return x.l[0].getTime() > m ? x.l[0].getTime() : m; }, 0);
+  var series = linhas.filter(function (x) { return x.l[0].getTime() === ultima; })
+    .map(function (x) {
+      var l = x.l;
+      var num = parseFloat(String(l[2]).replace(/[^0-9.,]/g, '').replace(',', '.'));
+      return { serie: l[2], num: isNaN(num) ? 9999 : num, ordem: x.ordem, tipo: l[3], carga: l[4], unidade: l[5], reps: l[6], obs: l[7] };
+    })
+    .sort(function (a, b) { return (a.num - b.num) || (a.ordem - b.ordem); })
+    .map(function (s) { return { serie: s.serie, tipo: s.tipo, carga: s.carga, unidade: s.unidade, reps: s.reps, obs: s.obs }; });
   return { ok: true, consulta: true, exercicio: melhor, data: dataBR_(new Date(ultima)), series: series };
 }
 
