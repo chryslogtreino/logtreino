@@ -17,7 +17,7 @@ var CAB_SESSOES = ['Registro', 'Data', 'Início', 'Fim', 'Exercícios', 'Séries
 // true = usa o Claude Haiku (gasta, com trava mensal de LIMITE_MENSAL_REAIS).
 var USAR_CLAUDE = false;
 // Versão mostrada na tela inicial: se aparecer a antiga, a planilha ainda não recebeu o Deploy novo.
-var VERSAO = 'v15 (07/12)';
+var VERSAO = 'v16 (07/12)';
 var MODELO = 'claude-haiku-5-5';
 // Preço do Haiku 5.5 em dólares por milhão de tokens (entrada / saída).
 var PRECO_ENTRADA = 0.10, PRECO_SAIDA = 0.50;
@@ -650,6 +650,19 @@ function interpretarRegrasBase_(texto, rascunho, ultimo) {
     if (ehNumero_(t.n) || t.n === 'serie') jaTemNumero = true;
     return true;
   });
+  // Drop set sem a palavra "drop": "10 kg 10 reps, 8 kg 10 reps, 6 kg 10 reps" sem "série" entre eles
+  // são quedas da mesma série (uma linha por carga, com "drop set" na obs).
+  var nova = [], cargasVistas = 0;
+  tk.forEach(function (t, i) {
+    if (t.n === 'serie' || t.n === 'series' || t.n === 'queda') cargasVistas = 0;
+    var prox = tk[i + 1];
+    if (ehNumero_(t.n) && prox && /^(kgs?|quilos?|kilos?|kilogramas?|placas?|plaquetas?)$/.test(prox.n)) {
+      if (cargasVistas > 0) { nova.push({ n: 'queda', o: 'drop' }); temDrop = true; }
+      cargasVistas++;
+    }
+    nova.push(t);
+  });
+  tk = nova;
   if (tk.length && tk[0].n === 'nao') tk.shift();
   if (!tk.length) return naoEntendi_('Não ouvi nada. Fale o exercício e as séries.');
 
