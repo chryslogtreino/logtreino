@@ -17,7 +17,7 @@ var CAB_SESSOES = ['Registro', 'Data', 'Início', 'Fim', 'Exercícios', 'Séries
 // true = usa o Claude Haiku (gasta, com trava mensal de LIMITE_MENSAL_REAIS).
 var USAR_CLAUDE = false;
 // Versão mostrada na tela inicial: se aparecer a antiga, a planilha ainda não recebeu o Deploy novo.
-var VERSAO = 'v14 (07/12)';
+var VERSAO = 'v15 (07/12)';
 var MODELO = 'claude-haiku-5-5';
 // Preço do Haiku 5.5 em dólares por milhão de tokens (entrada / saída).
 var PRECO_ENTRADA = 0.10, PRECO_SAIDA = 0.50;
@@ -504,7 +504,14 @@ function ordinaisEmDigitos_(tk) {
 }
 
 function prepararFala_(texto) {
-  return ordinaisEmDigitos_(meiaEmDecimal_(numerosEmDigitos_(tokensFala_(texto))));
+  return ordinaisEmDigitos_(meiaEmDecimal_(numerosEmDigitos_(tokensFala_(corrigirFala_(texto)))));
+}
+
+// Erros comuns do reconhecimento de voz e jeitos de falar que viram uma palavra só.
+function corrigirFala_(texto) {
+  return String(texto || '')
+    .replace(/\b(uni|un|onde|on)[\s-]*lateral(is)?\b/gi, 'unilateral')
+    .replace(/\bdrop[\s-]*set\b|\bdropset\b|\bdrop\b/gi, 'dropset');
 }
 
 // 5) Separa a fala em blocos: um bloco para cada "série N". "3 séries de ..." vira 3 séries iguais.
@@ -512,7 +519,9 @@ function segmentar_(tk) {
   var segs = [{ num: null, qtd: 1, toks: [] }];
   for (var i = 0; i < tk.length; i++) {
     var t = tk[i], atual = segs[segs.length - 1], ult = atual.toks[atual.toks.length - 1];
-    if (t.n === 'serie') {
+    if (t.n === 'queda') {
+      segs.push({ num: null, qtd: 1, toks: [] });
+    } else if (t.n === 'serie') {
       var num = null;
       if (tk[i + 1] && ehInteiro_(tk[i + 1].n)) { num = parseInt(tk[i + 1].n, 10); i++; }
       else if (ult && ehInteiro_(ult.n)) { num = parseInt(ult.n, 10); atual.toks.pop(); }
@@ -632,6 +641,15 @@ function interpretarRegras_(texto, rascunho, ultimo) {
 
 function interpretarRegrasBase_(texto, rascunho, ultimo) {
   var tk = prepararFala_(texto);
+  // "drop set" é uma marca da fala inteira: não entra no nome nem nas séries; vira obs.
+  // Antes do primeiro número/"série" é só a marca da técnica; depois, "drop" separa uma queda (vira uma linha da mesma série).
+  var temDrop = tk.some(function (t) { return t.n === 'dropset'; });
+  var jaTemNumero = false;
+  tk = tk.filter(function (t) {
+    if (t.n === 'dropset') { if (!jaTemNumero) return false; t.n = 'queda'; return true; }
+    if (ehNumero_(t.n) || t.n === 'serie') jaTemNumero = true;
+    return true;
+  });
   if (tk.length && tk[0].n === 'nao') tk.shift();
   if (!tk.length) return naoEntendi_('Não ouvi nada. Fale o exercício e as séries.');
 
@@ -659,7 +677,10 @@ function interpretarRegrasBase_(texto, rascunho, ultimo) {
     if (!temAlgo && seg.num === null) return;
     if (seg.num !== null) numeros.push(seg.num);
     for (var k = 0; k < seg.qtd; k++) {
-      var num = (k === 0 && seg.num !== null) ? seg.num : ultimo + 1;
+      // Drop set: a queda (linha sem "série N") fica com o mesmo número da série anterior.
+      var num = (k === 0 && seg.num !== null) ? seg.num
+        : (k === 0 && seg.num === null && temDrop && ultimo > 0) ? ultimo
+        : ultimo + 1;
       ultimo = num;
       series.push({
         serie: num,
@@ -667,7 +688,7 @@ function interpretarRegrasBase_(texto, rascunho, ultimo) {
         carga: c.carga === undefined ? null : c.carga,
         unidade: montarUnidade_(c, halter),
         reps: c.reps === undefined ? null : c.reps,
-        obs: c.obs || ''
+        obs: temDrop ? ('drop set' + (c.obs ? ' ' + c.obs : '')) : (c.obs || '')
       });
     }
   });
