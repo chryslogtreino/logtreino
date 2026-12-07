@@ -17,7 +17,7 @@ var CAB_SESSOES = ['Registro', 'Data', 'Início', 'Fim', 'Exercícios', 'Séries
 // true = usa o Claude Haiku (gasta, com trava mensal de LIMITE_MENSAL_REAIS).
 var USAR_CLAUDE = false;
 // Versão mostrada na tela inicial: se aparecer a antiga, a planilha ainda não recebeu o Deploy novo.
-var VERSAO = 'v9 (06/12 21:50)';
+var VERSAO = 'v10 (06/12 22:10)';
 var MODELO = 'claude-haiku-5-5';
 // Preço do Haiku 5.5 em dólares por milhão de tokens (entrada / saída).
 var PRECO_ENTRADA = 0.10, PRECO_SAIDA = 0.50;
@@ -263,7 +263,7 @@ function interpretar_(c) {
   (c.nomesSessao || []).forEach(function (n) { if (nomes.indexOf(n) < 0) nomes.push(n); });
 
   if (!USAR_CLAUDE) {
-    var rr = interpretarRegras_(texto, c.rascunho || null);
+    var rr = interpretarRegras_(texto, c.rascunho || null, c.ultimoExercicio || '');
     if (rr.exercicio) rr.exercicio = padronizarNome_(rr.exercicio, nomes);
     rr.ok = true;
     return rr;
@@ -572,8 +572,8 @@ function montarUnidade_(c, halter) {
 }
 
 // Nunca bloqueia: se não entender, grava o texto inteiro na Obs, para conferir e corrigir depois.
-function interpretarRegras_(texto, rascunho) {
-  var r = interpretarRegrasBase_(texto, rascunho);
+function interpretarRegras_(texto, rascunho, ultimo) {
+  var r = interpretarRegrasBase_(texto, rascunho, ultimo);
   if (r.acao !== 'nao_entendi' || !String(texto || '').trim()) return r;
   var ehCorrecao = rascunho && rascunho.series && rascunho.series.length && /corrigir|Não encontrei/.test(r.mensagem || '');
   if (ehCorrecao) return r; // correção que não entendeu mantém o rascunho na tela
@@ -585,7 +585,7 @@ function interpretarRegras_(texto, rascunho) {
   };
 }
 
-function interpretarRegrasBase_(texto, rascunho) {
+function interpretarRegrasBase_(texto, rascunho, ultimo) {
   var tk = prepararFala_(texto);
   if (tk.length && tk[0].n === 'nao') tk.shift();
   if (!tk.length) return naoEntendi_('Não ouvi nada. Fale o exercício e as séries.');
@@ -602,6 +602,8 @@ function interpretarRegrasBase_(texto, rascunho) {
   var segs = segmentar_(tk);
   var cab = nomeDaFala_(segs[0].toks);
   segs[0].toks = cab.resto;
+  // Série sem nome depois de um exercício já gravado: é mais uma série do mesmo exercício.
+  if (!cab.nome && ultimo) cab.nome = ultimo;
   if (!cab.nome) return naoEntendi_('Não ouvi o nome do exercício. Fale o nome primeiro, depois as séries.');
   var halter = /halter/.test(semAcento_(cab.nome));
 
@@ -680,7 +682,12 @@ function corrigirRascunho_(tk, rascunho) {
   } else if (alvo !== null) {
     var achou = -1;
     series.forEach(function (s, q) { if (s.serie === alvo) achou = q; });
-    if (achou < 0) return naoEntendi_('Não encontrei a série ' + alvo + ' no rascunho.');
+    if (achou < 0) {
+      // Série nova do mesmo exercício, falada no meio do rascunho: acrescenta.
+      series.push({ serie: alvo, tipo: '', carga: null, unidade: null, reps: null, obs: '' });
+      series.sort(function (a, b) { return a.serie - b.serie; });
+      series.forEach(function (s, q) { if (s.serie === alvo) achou = q; });
+    }
     indices = [achou];
   } else if (series.length === 1) {
     indices = [0];

@@ -398,7 +398,7 @@ footer.rodape{flex-shrink:0;padding:12px 16px calc(16px + env(safe-area-inset-bo
 
   function interpretar(texto, repetindo) {
     var alvo = rascunhoAlvo();
-    var corpo = { acao: 'interpretar', texto: texto, nomesSessao: est.exercicios };
+    var corpo = { acao: 'interpretar', texto: texto, nomesSessao: est.exercicios, ultimoExercicio: est.ultimo || '' };
     if (alvo) corpo.rascunho = { exercicio: alvo.exercicio, series: alvo.series };
     ocupado = true; pintarChat();
     chamar(corpo).then(function (r) {
@@ -430,7 +430,7 @@ footer.rodape{flex-shrink:0;padding:12px 16px calc(16px + env(safe-area-inset-bo
     var r = rascunho(id); if (!r || r.status === 'gravando') return;
     r.status = 'gravando'; est.alvo = null; salvar(); pintarChat();
     chamar({ acao: 'gravar', registro: r.id, data: est.data, exercicio: r.exercicio, series: r.series }).then(function () {
-      r.status = 'gravado'; r.mudou = [];
+      r.status = 'gravado'; r.mudou = []; est.ultimo = r.exercicio;
       if (est.exercicios.indexOf(r.exercicio) < 0) est.exercicios.push(r.exercicio);
       est.series += r.series.length;
       est.msgs.push({ t: 'ok', txt: r.exercicio + ' gravado · ' + r.series.length + (r.series.length === 1 ? ' série' : ' séries') });
