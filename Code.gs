@@ -12,12 +12,12 @@
 var ABA_SERIES = 'Séries';
 var ABA_SESSOES = 'Sessões';
 var CAB_SERIES = ['Data', 'Exercício', 'Série', 'Tipo', 'Carga', 'Unidade', 'Reps', 'Obs', 'Registro'];
-var CAB_SESSOES = ['Registro', 'Data', 'Início', 'Fim', 'Exercícios', 'Séries', 'Fadiga', 'Sensação'];
+var CAB_SESSOES = ['Registro', 'Data', 'Início', 'Fim', 'Exercícios', 'Séries', 'Fadiga', 'Sensação', 'Observações'];
 // false = modo SEM CUSTO: entende a fala com regras, não usa IA, não precisa de chave.
 // true = usa o Claude Haiku (gasta, com trava mensal de LIMITE_MENSAL_REAIS).
 var USAR_CLAUDE = false;
 // Versão mostrada na tela inicial: se aparecer a antiga, a planilha ainda não recebeu o Deploy novo.
-var VERSAO = 'v16 (07/12)';
+var VERSAO = 'v17 (08/12)';
 var MODELO = 'claude-haiku-5-5';
 // Preço do Haiku 5.5 em dólares por milhão de tokens (entrada / saída).
 var PRECO_ENTRADA = 0.10, PRECO_SAIDA = 0.50;
@@ -195,8 +195,10 @@ function fechar_(c) {
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     var aba = prepararAba_(ss, ABA_SESSOES, CAB_SESSOES);
     if (jaGravado_(aba, 1, c.registro)) return { ok: true, repetido: true };
+    // Planilhas criadas antes desta versão não têm a coluna Observações: cria o cabeçalho na hora.
+    if (aba.getRange(1, 9).getValue() === '') aba.getRange(1, 9).setValue('Observações').setFontWeight('bold');
     aba.appendRow([c.registro, paraData_(c.data), c.inicio || '', c.fim || '',
-      c.exercicios || 0, c.series || 0, c.fadiga || '', c.sensacao || '']);
+      c.exercicios || 0, c.series || 0, c.fadiga || '', c.sensacao || '', c.observacoes || '']);
     aba.getRange(aba.getLastRow(), 2).setNumberFormat('dd/mm/yyyy');
     return { ok: true };
   } finally {

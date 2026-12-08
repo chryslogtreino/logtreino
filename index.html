@@ -183,6 +183,13 @@ footer.rodape{flex-shrink:0;padding:12px 16px calc(16px + env(safe-area-inset-bo
     <span class="rot">SENSAÇÃO</span>
     <div class="escala" id="esc-sensacao"></div>
   </div>
+  <div class="caixa" style="margin-top:14px">
+    <span class="rot">OBSERVAÇÕES DO TREINO (opcional)</span>
+    <div style="display:flex;gap:10px;align-items:flex-start">
+      <textarea id="obs-geral" rows="3" placeholder="Ex.: treino curto, ombro incomodou" style="flex:1;background:var(--bg,#0B0B0C);color:var(--txt);border:1px solid var(--line);border-radius:12px;padding:12px;font:inherit;resize:vertical"></textarea>
+      <button id="mic-obs" type="button" aria-label="Ditar observações" style="width:52px;height:52px;border-radius:14px;border:1px solid var(--gold);background:transparent;color:var(--gold);font-size:22px">🎤</button>
+    </div>
+  </div>
   <div class="erro" id="fechar-erro" style="margin-top:12px"></div>
   <div style="flex:1"></div>
   <button class="btn-ouro" id="salvar-treino" disabled>Salvar treino</button>
@@ -588,8 +595,28 @@ footer.rodape{flex-shrink:0;padding:12px 16px calc(16px + env(safe-area-inset-bo
       el.appendChild(b);
     });
   }
+  // Ditado das observações gerais: um toque começa, outro toque para. O texto vai para a caixa.
+  var recObs = null;
+  $('mic-obs').onclick = function () {
+    if (recObs) { recObs.stop(); return; }
+    if (!Rec) { $('fechar-erro').textContent = 'Este navegador não reconhece voz. Digite o texto ou use o microfone do teclado.'; return; }
+    recObs = new Rec();
+    recObs.lang = 'pt-BR'; recObs.continuous = true; recObs.interimResults = false; recObs.maxAlternatives = 1;
+    var btn = this;
+    recObs.onresult = function (ev) {
+      var txt = '';
+      for (var i = ev.resultIndex; i < ev.results.length; i++) if (ev.results[i].isFinal) txt += ev.results[i][0].transcript.trim() + ' ';
+      if (txt.trim()) { var caixa = $('obs-geral'); caixa.value = (caixa.value ? caixa.value.trim() + ' ' : '') + txt.trim(); }
+    };
+    recObs.onend = function () { recObs = null; btn.textContent = '🎤'; btn.style.background = 'transparent'; };
+    recObs.onerror = function () { recObs = null; btn.textContent = '🎤'; btn.style.background = 'transparent'; };
+    btn.textContent = '⏹'; btn.style.background = 'var(--gold)';
+    try { recObs.start(); } catch (e) { recObs = null; btn.textContent = '🎤'; }
+  };
+
   function abrirFechamento() {
     notas = { fadiga: 0, sensacao: 0 };
+    $('obs-geral').value = '';
     escala('esc-fadiga', 'fadiga'); escala('esc-sensacao', 'sensacao');
     $('salvar-treino').disabled = true; $('fechar-erro').textContent = '';
     $('descartar-treino').dataset.certeza = ''; $('descartar-treino').textContent = 'Descartar treino';
@@ -606,7 +633,7 @@ footer.rodape{flex-shrink:0;padding:12px 16px calc(16px + env(safe-area-inset-bo
   };
   $('salvar-treino').onclick = function () {
     var b = this; b.disabled = true; b.textContent = 'Salvando…'; $('fechar-erro').textContent = '';
-    chamar({ acao: 'fechar', registro: est.id, data: est.data, inicio: est.hora, fim: agoraHora(), exercicios: est.exercicios.length, series: est.series, fadiga: notas.fadiga, sensacao: notas.sensacao })
+    chamar({ acao: 'fechar', registro: est.id, data: est.data, inicio: est.hora, fim: agoraHora(), exercicios: est.exercicios.length, series: est.series, fadiga: notas.fadiga, sensacao: notas.sensacao, observacoes: $('obs-geral').value.trim() })
       .then(function () {
         $('r-ex').textContent = est.exercicios.length; $('r-se').textContent = est.series;
         $('r-fa').textContent = notas.fadiga; $('r-sn').textContent = notas.sensacao;
